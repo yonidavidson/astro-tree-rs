@@ -1,0 +1,12 @@
+[package]
+name = "astro-tree-rs"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+numpy = "0.26"
+pyo3 = { version = "0.26", features = ["extension-module"] }
