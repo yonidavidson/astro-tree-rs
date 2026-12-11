@@ -1,27 +1,71 @@
-"""Experimental accelerator for astrodendro 0.3.1."""
+"""Rust-backed construction of astrodendro 0.3.1 trees."""
+from operator import index as integer
 import numpy as np
-from astrodendro import Dendrogram
+from astrodendro import Dendrogram as _Upstream, periodic_neighbours as _periodic
 from astrodendro.structure import Structure
 from ._native import grow
 
+_reference = _Upstream.compute
 
-def compute(data, min_value="min", min_delta=0, min_npix=0, *, wcs=None):
-    """Build an astrodendro tree with standard face connectivity."""
-    if data.ndim not in (2, 3) or not data.size:
-        raise ValueError("expected a nonempty image or cube")
-    if data.dtype.kind != 'f' or data.dtype.itemsize not in (4, 8):
-        raise TypeError("expected float32 or float64")
+
+class _Periodic:
+    def __init__(self, axes):
+        self.axes = tuple(integer(a) for a in np.atleast_1d(axes))
+        self.callback = _periodic(self.axes) if self.axes else _Upstream.neighbours
+
+    def __call__(self, tree, idx):
+        return self.callback(tree, idx)
+
+
+def periodic_neighbours(axes):
+    """Wrap one or more array axes at the image edges."""
+    return _Periodic(axes)
+
+
+def compute(data, min_value="min", min_delta=0, min_npix=0,
+            is_independent=None, verbose=False, neighbours=None, wcs=None,
+            *, backend="auto"):
+    """Construct a tree. Use backend='rust' to prohibit Python fallback.
+
+    Custom callbacks, verbose progress, unusual dtypes and dimensions use
+    astrodendro in auto mode. Inspect tree.compute_backend after construction.
+    """
+    if backend not in ("auto", "rust", "python"):
+        raise ValueError("backend must be auto, rust or python")
+    supported = (
+        type(data) in (np.ndarray, np.memmap) and data.ndim in (2, 3)
+        and data.size and data.dtype.kind == 'f' and data.dtype.itemsize in (4, 8)
+        and is_independent is None and not verbose
+        and (neighbours is None or isinstance(neighbours, _Periodic))
+        and isinstance(min_npix, (int, np.integer)) and 0 <= min_npix <= np.iinfo(np.intp).max
+        and type(min_delta) in (int, float) and np.isfinite(float(min_delta))
+    )
+    if backend == "python" or not supported:
+        if backend == "rust":
+            raise ValueError("unsupported Rust input or options, use backend='auto'")
+        tree = _reference(data, min_value, min_delta, min_npix, is_independent,
+                          verbose, neighbours, wcs)
+        tree.compute_backend = "python"
+        return tree
+
+    periodic = [False] * data.ndim
+    if neighbours is not None:
+        for axis in neighbours.axes:
+            periodic[axis] = True
     if min_value == "min":
-        min_value = data[np.isfinite(data)].min() - 1
+        min_value = np.min(data[np.isfinite(data)]) - 1
     tree = Dendrogram()
+    tree.compute_backend = "rust"
     tree.data, tree.n_dim, tree.wcs = data, data.ndim, wcs
     tree.params = dict(min_value=min_value, min_delta=min_delta, min_npix=min_npix)
     flat = data.ravel()
     keep = np.flatnonzero(flat > min_value)
-    # Use upstream NumPy ordering even on equal-intensity plateaus.
+    # Match NumPy's tie ordering. Only convert selected samples to float64.
     order = keep[np.argsort(flat[keep])[::-1]].astype(np.int64, copy=False)
-    groups = grow(np.ascontiguousarray(flat, dtype=np.float64), order,
-                  data.shape, min_npix, min_delta, data.dtype.itemsize == 4)
+    del keep
+    groups = grow(np.asarray(flat[order], dtype=np.float64), order, data.shape,
+                  min_npix, min_delta, data.dtype.itemsize == 4, periodic)
+    del order
     objects = {}
     labels = np.full(data.size, -1, np.int32)
     for key, pixels, children in groups:
@@ -73,3 +117,10 @@ class _Index:
 
     def values(self, sid, subtree=True):
         return self._data[self.indices(sid, subtree)]
+
+
+
+class Dendrogram(_Upstream):
+    """Use the accelerated constructor with astrodendro's existing API."""
+
+    compute = staticmethod(compute)

@@ -4,10 +4,23 @@ build-backend = "maturin"
 
 [project]
 name = "astro-tree-rs"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.10"
-dependencies = ["numpy>=1.24", "astrodendro==0.3.1"]
+description = "Rust acceleration for astrodendro with Python compatibility"
+readme = "README.md"
+license = {file = "LICENSE"}
+dependencies = ["numpy>=2.0,<2.4", "astrodendro==0.3.1"]
 
 [tool.maturin]
 python-source = "python"
 module-name = "astro_tree_rs._native"
+
+[project.urls]
+Source = "https://github.com/yonidavidson/astro-tree-rs"
+Documentation = "https://yonidavidson.github.io/astro-tree-rs/"
+
+[project.optional-dependencies]
+test = ["pytest>=8", "scipy"]
+
+[project.scripts]
+astro-tree = "astro_tree_rs.cli:main"

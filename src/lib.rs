@@ -1,8 +1,6 @@
 use numpy::PyReadonlyArray1;
 use pyo3::{exceptions::PyValueError, prelude::*};
 
-const EMPTY: usize = usize::MAX;
-
 struct Node {
     pixels: Vec<usize>,
     children: Vec<usize>,
@@ -28,41 +26,69 @@ fn grow(
     min_npix: usize,
     delta: f64,
     single: bool,
+    periodic: Vec<bool>,
 ) -> PyResult<Vec<(usize, Vec<usize>, Vec<usize>)>> {
     let x = data.as_slice()?;
     let order = order.as_slice()?;
-    if !(2..=3).contains(&shape.len()) || shape.contains(&0)
-        || shape.iter().try_fold(1usize, |s, n| s.checked_mul(*n)) != Some(x.len()) {
+    let size = shape
+        .iter()
+        .try_fold(1usize, |s, n| s.checked_mul(*n))
+        .ok_or_else(|| PyValueError::new_err("shape overflow"))?;
+    if !(2..=3).contains(&shape.len())
+        || shape.contains(&0)
+        || periodic.len() != shape.len()
+        || order.len() != x.len()
+        || order.len() > size
+    {
         return Err(PyValueError::new_err("invalid shape"));
     }
     let significant = |node: &Node, level: f64| {
         let diff = node.peak - level;
-        node.pixels.len() >= min_npix && if single {
-            diff as f32 >= delta as f32
-        } else { diff >= delta }
+        node.pixels.len() >= min_npix
+            && if single {
+                diff as f32 >= delta as f32
+            } else {
+                diff >= delta
+            }
     };
-    let mut owner = vec![EMPTY; x.len()];
+    // Store a compact owner ID per voxel, including the background.
+    if order.len() >= u32::MAX as usize {
+        return Err(PyValueError::new_err("too many active pixels"));
+    }
+    let mut owner = Vec::new();
+    owner
+        .try_reserve_exact(size)
+        .map_err(|_| pyo3::exceptions::PyMemoryError::new_err("owner map too large"))?;
+    owner.resize(size, u32::MAX);
     let mut links = Vec::new();
     let mut nodes: Vec<Node> = Vec::new();
     let mut adjacent = Vec::with_capacity(6);
     let mut absorb = Vec::with_capacity(6);
-    for &raw in order {
+    for (&raw, &level) in order.iter().zip(x) {
         let p = raw as usize;
-        if p >= x.len() || owner[p] != EMPTY {
+        if p >= size || owner[p] != u32::MAX {
             return Err(PyValueError::new_err("invalid pixel order"));
         }
-        let level = x[p];
+
         adjacent.clear();
         let mut visit = |j: usize| {
-            if owner[j] != EMPTY {
-                adjacent.push(root(owner[j], &mut links));
+            if owner[j] != u32::MAX {
+                adjacent.push(root(owner[j] as usize, &mut links));
             }
         };
         let mut stride = 1;
-        for &size in shape.iter().rev() {
+        for (&size, &wrap) in shape.iter().zip(&periodic).rev() {
             let coord = (p / stride) % size;
-            if coord > 0 { visit(p - stride); }
-            if coord + 1 < size { visit(p + stride); }
+            if coord > 0 {
+                visit(p - stride);
+            } else if wrap {
+                visit(p + (size - 1) * stride);
+            }
+            if coord + 1 < size {
+                visit(p + stride);
+            } else if wrap {
+                visit(p - (size - 1) * stride);
+            }
             stride *= size;
         }
         // Upstream provisional IDs follow flat pixel order.
@@ -75,7 +101,9 @@ fn grow(
                 if node.children.is_empty() && (node.peak == level || !significant(node, level)) {
                     absorb.push(i);
                     false
-                } else { true }
+                } else {
+                    true
+                }
             });
         }
         let target = match adjacent.len() {
@@ -84,12 +112,19 @@ fn grow(
             _ => {
                 let id = nodes.len();
                 links.push(id);
-                for &child in &adjacent { links[child] = id; }
-                nodes.push(Node { pixels: vec![], children: adjacent.clone(), peak: level, low: level });
+                for &child in &adjacent {
+                    links[child] = id;
+                }
+                nodes.push(Node {
+                    pixels: vec![],
+                    children: adjacent.clone(),
+                    peak: level,
+                    low: level,
+                });
                 id
             }
         };
-        owner[p] = target;
+        owner[p] = target as u32;
         nodes[target].pixels.push(p);
         nodes[target].low = level;
         for &i in &absorb {
@@ -99,14 +134,19 @@ fn grow(
             nodes[target].peak = nodes[target].peak.max(nodes[i].peak);
         }
     }
-    Ok(nodes.into_iter().enumerate().filter_map(|(id, node)| {
-        if node.pixels.is_empty() || (links[id] == id && node.children.is_empty()
-            && !significant(&node, node.low)) {
-            None
-        } else {
-            Some((id, node.pixels, node.children))
-        }
-    }).collect())
+    Ok(nodes
+        .into_iter()
+        .enumerate()
+        .filter_map(|(id, node)| {
+            if node.pixels.is_empty()
+                || (links[id] == id && node.children.is_empty() && !significant(&node, node.low))
+            {
+                None
+            } else {
+                Some((id, node.pixels, node.children))
+            }
+        })
+        .collect())
 }
 
 #[pymodule]
