@@ -70,3 +70,25 @@ round trips and downstream catalogs have not been validated. Full-size
 observations and memory use need testing before scientific deployment.
 The prototype allocates full-size buffers including float64 data and
 component labels. See LICENSE for upstream credits.
+
+## Film and GitHub Pages
+
+[Watch the 14-second film](docs/structure.mp4) or open docs/index.html locally.
+The animation uses the 400 × 400 image from astrodendro 0.3.1, with
+min_value=2.5 and min_npix=20. The particle rendering exaggerates intensity
+as height. The gold markers show leaf peaks of the largest trunk. They
+move into a schematic tree whose junctions use the computed branch heights.
+The background stars are decorative. The film has no audio.
+
+To regenerate the included MP4 and JPEG, install FFmpeg with libx264,
+install the package as above, then run:
+
+```sh
+python -m pip install Pillow scipy
+python tools/render.py
+```
+
+The static website has no build step. Serve main's /docs directory with
+GitHub Pages. The bundled tools/publish.sh uses an authenticated GitHub
+CLI for yonidavidson. It creates the public repository if missing, pushes
+without force and requests Pages if disabled. Run it only to publish.

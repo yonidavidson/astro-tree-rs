@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>astro-tree-rs · Astronomical dendrograms in Rust</title>
+<meta name="description" content="Follow intensity peaks into a dendrogram and compare Rust and Python runtimes on six astrodendro benchmarks.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="brand" href="#top"><svg width="33" height="33" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 31V22H5V10M17 22H26V15H18V5M26 15H31V9"/><g fill="#ffa965" stroke="none"><circle cx="5" cy="8" r="3"/><circle cx="18" cy="4" r="3"/><circle cx="31" cy="7" r="3"/></g></svg>astro-tree-rs</a>
+<nav><a href="#bench">Benchmarks</a><a href="#start">Quickstart</a><a href="https://github.com/yonidavidson/astro-tree-rs">GitHub ↗</a></nav></header>
+<main id="top">
+<section class="hero">
+<div class="intro"><small>RUST + PYTHON &nbsp; / &nbsp; 0.1.0</small>
+<h1>From peaks<br>to <em>branches.</em></h1>
+<p>Trace the structure of interstellar clouds in astronomical images and data cubes. Build an astrodendro tree in Rust and explore it in Python.</p>
+<a class="cta" href="#start">Get started <span>→</span></a><a class="secondary" href="#bench">See timings ↓</a></div>
+<figure>
+<video muted loop playsinline controls preload="metadata" poster="poster.jpg" aria-label="A rotating intensity map resolves into a tree of linked peaks" aria-describedby="caption" src="structure.mp4"></video>
+<figcaption id="caption"><b>01 / 2d.fits</b> &nbsp; Height shows intensity. Gold markers follow the peaks into the largest tree. Each junction shows where two regions merge.</figcaption>
+</figure></section>
+<section id="bench">
+<small>01 &nbsp; / &nbsp; PERFORMANCE</small>
+<h2>How much time does Rust save?</h2>
+<p>Choose a benchmark to compare median tree construction times. The six FITS cases use two inputs with different pruning settings.</p>
+<div class="cases" role="group" aria-label="Benchmark case"></div>
+<div class="chart" aria-live="polite"><div><strong id="speed"></strong><div id="note"></div></div><div class="bars">
+<div><span id="label"></span><b id="old"></b></div><div class="bar"></div>
+<div><span>astro-tree-rs</span><b id="new"></b></div><div class="bar" id="fast"></div>
+</div></div>
+<p id="params"></p>
+<details><summary>Method and limitations</summary><p>Four alternating warm runs on an AMD EPYC 9V74 using Python 3.12.14, NumPy 2.3.5 and Rust 1.88. Timings include pixel selection, sorting, tree growth and Python indexing. They exclude FITS reading and catalog analysis.</p>
+<p>The six FITS cases compare against astrodendro 0.3.1. Replacing its background sort with a sparse index brings the Rust advantage down to 4.9–18.2×. The synthetic cube uses that improved Python baseline. Results depend on the workload. Large observational cubes and memory usage still need testing.</p>
+<a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/results.txt">FITS timings ↗</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/control.txt">Sparse index comparison ↗</a></details>
+</section>
+<section id="start"><small>02 &nbsp; / &nbsp; QUICKSTART</small>
+<h2>Build your first tree</h2>
+<p>With Python 3.12, Git and stable Rust installed, run these commands in a fresh virtual environment.</p>
+<pre><code>git clone https://github.com/yonidavidson/astro-tree-rs.git
+cd astro-tree-rs
+python -m pip install . scipy
+python -m unittest -v</code></pre>
+<p>Run this Python example to reproduce the tree shown in the film.</p>
+<pre><code>from importlib.resources import files
+from astropy.io import fits
+from astro_tree_rs import compute
+
+path = files('astrodendro') / 'tests/benchmark_data/2d.fits'
+tree = compute(fits.getdata(path), min_value=2.5, min_npix=20)
+print(len(tree))  # 37 structures</code></pre>
+<p>This experimental package supports 2D and 3D floating-point arrays with standard face connectivity. Check your results against <a href="https://github.com/dendrograms/astrodendro">astrodendro</a> before scientific use.</p></section>
+</main>
+<footer><a href="#top">astro-tree-rs ↑</a><a href="structure.mp4" download>Download film · MP4 ↓</a></footer>
+<script src="site.js"></script>
+</body></html>
