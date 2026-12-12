@@ -31,6 +31,10 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(Path(_
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert page.evaluate('[...document.querySelectorAll("pre")].every(x=>x.scrollWidth <= x.clientWidth+1)')
         assert page.locator("video").bounding_box()["width"] <= width
+        if width == 360:
+            page.evaluate("document.querySelector('video').play()")
+            page.wait_for_function("document.querySelector('video').currentTime > 0.1")
+            page.evaluate("document.querySelector('video').pause()")
         if width <= 600:
             page.select_option("#case-picker", label="HI4PI")
         else:

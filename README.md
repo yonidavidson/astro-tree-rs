@@ -37,6 +37,20 @@ linker, then run `python -m pip install .` from a checkout. CI tests the four pl
 We constrain NumPy to 2.0–2.3 because NumPy 2.5.5 failed upstream position
 angle and catalog tests. The tested version is 2.3.5.
 
+### Install without astrodendro
+
+From a source checkout with Rust and a fresh Python environment, build a
+local wheel with the same engine and a `+standalone` version suffix.
+
+```sh
+python -m pip install "maturin>=1.7,<2"
+python tools/standalone.py
+python -m pip install --find-links target/standalone "astro-tree-rs==0.4.0+standalone"
+```
+
+Use the compact API or floating-point CLI below. The compatibility API,
+integer CLI, notebook and `--verify` require the standard installation.
+
 ## Compact trees and catalogs
 
 For floating-point images and cubes, use this API to compute, measure, save
@@ -135,6 +149,11 @@ For external sorting use `--tie-order flat --block-pixels 4194304`.
 This breaks equal intensities by descending flat index and can change
 assignments (three voxels on the tested HI4PI field). Use NumPy ordering
 for reference comparisons. Use `--compression none` for raw HDF5.
+
+Run `python tools/scale.py` to check disk-backed construction and
+catalogs on a 1 GiB synthetic cube with two sources spanning multiple
+sort blocks. Allow 2 GiB of temporary disk space. This sparse test
+checks labeling and moments. Dense data can use much more memory.
 
 ## Evidence and reproduction
 
