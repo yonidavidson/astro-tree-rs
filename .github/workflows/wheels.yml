@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest, macos-latest, macos-15-intel]
+        os: [ubuntu-22.04, ubuntu-24.04-arm, windows-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -26,17 +26,37 @@ jobs:
           python -m pip install wheelhouse/*.whl pytest scipy
           python -m pip check
           astro-tree --help
-      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py
+      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py
       - run: python tools/test_upstream.py
+      - if: matrix.os == 'ubuntu-22.04'
+        run: python tools/performance.py
       - uses: actions/upload-artifact@v6
         with:
           name: wheels-${{ matrix.os }}
           path: wheelhouse/*.whl
           if-no-files-found: error
 
+  python:
+    needs: test
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        version: ['3.10', '3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.version }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: wheels-ubuntu-22.04
+          path: wheelhouse
+      - run: python -m pip install wheelhouse/*.whl pytest scipy
+      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py
+
   release:
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
-    needs: test
+    needs: [test, python]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -46,12 +66,12 @@ jobs:
           pattern: wheels-*
           path: dist
           merge-multiple: true
-      - name: Publish only the four tested wheels
+      - name: Publish only the five tested wheels
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          test "$(ls *.whl | wc -l)" -eq 4
+          test "$(ls *.whl | wc -l)" -eq 5
           sha256sum *.whl > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "astro-tree-rs $GITHUB_REF_NAME" \

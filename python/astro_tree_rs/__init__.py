@@ -1,7 +1,8 @@
 """Dendrograms for astronomical images and spectral cubes."""
+from .physical import physical_catalog
 from .engine import build, Tree, catalog, load, save
 
-__all__ = ["build", "Tree", "catalog", "load", "save", "compute", "Dendrogram",
+__all__ = ["physical_catalog", "build", "Tree", "catalog", "load", "save", "compute", "Dendrogram",
            "periodic_neighbours"]
 
 

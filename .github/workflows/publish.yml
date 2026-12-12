@@ -21,7 +21,7 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D dist -p '*.whl' -p SHA256SUMS
           cd dist
-          test "$(ls *.whl | wc -l)" -eq 4
+          test "$(ls *.whl | wc -l)" -eq 5
           sha256sum --check --strict SHA256SUMS
           sha256sum *.whl | diff - SHA256SUMS
           for wheel in *.whl; do

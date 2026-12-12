@@ -41,7 +41,7 @@ def main(argv=None):
                         help="repeat for each periodic NumPy axis")
     parser.add_argument("--verify", action="store_true",
                         help="also compute with astrodendro and compare before saving")
-    parser.add_argument("--workers", type=int, default=1, help="catalog and compression threads (1..64)")
+    parser.add_argument("--workers", type=int, default=1, help="label, catalog and compression threads (1..64)")
     parser.add_argument("--compression", choices=["gzip", "none"], default="gzip", help="HDF5 only")
     parser.add_argument("--catalog", type=Path, help="new ECSV pixel statistics file")
     parser.add_argument("--scratch", type=Path, help="existing directory for disk-backed construction")
@@ -51,6 +51,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not 1 <= args.workers <= 64 or args.block_pixels < 1:
         parser.error("use 1..64 workers and a positive block size")
+    if args.tie_order == "flat":
+        import warnings
+        warnings.warn("Flat ordering can differ from astrodendro for tied intensities. "
+                      "Use the default numpy ordering for reference equivalence.")
     if args.catalog and (args.catalog.exists() or args.catalog.resolve() == args.output.resolve()
                          or not args.catalog.parent.is_dir()):
         parser.error("choose a distinct, new catalog file in an existing directory")
@@ -97,7 +101,7 @@ def main(argv=None):
             with TemporaryDirectory(dir=args.scratch) as directory:
                 tree = build(data, **opts, periodic_axes=axes or (),
                              scratch=directory if args.scratch else None,
-                             tie_order=args.tie_order, block_pixels=args.block_pixels)
+                             workers=args.workers, tie_order=args.tie_order, block_pixels=args.block_pixels)
                 try:
                     if not len(tree):
                         parser.error("no structures survived the thresholds")

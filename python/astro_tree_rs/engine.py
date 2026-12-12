@@ -107,7 +107,7 @@ def _runs(flat, threshold, directory, block, stable):
 
 
 def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
-          wcs=None, scratch=None, block_pixels=4_194_304, tie_order=None):
+          wcs=None, scratch=None, block_pixels=4_194_304, tie_order=None, workers=1):
     """Construct a standalone Tree. A scratch directory enables external sorting.
 
     Scratch mode keeps labels in a new labels.i32 file in that directory.
@@ -122,6 +122,8 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
     if (not np.isfinite([min_delta, min_value]).all() or min_delta < 0
             or index(min_npix) < 0 or index(block_pixels) < 1):
         raise ValueError("invalid thresholds or block size")
+    if not 1 <= index(workers) <= 64:
+        raise ValueError("workers must be 1..64")
     disk = scratch is not None
     if disk and not data.flags.c_contiguous:
         raise ValueError("disk mode requires C-contiguous input")
@@ -140,7 +142,7 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
             values, orders = _runs(flat, min_value, directory,
                                    block_pixels if disk else flat.size, tie_order == "flat")
         return _native.compact(values, orders, labels.view(np.uint32), data.shape,
-                               periodic, min_npix, min_delta, data.itemsize == 4)
+                               periodic, min_npix, min_delta, data.itemsize == 4, workers)
     if disk:
         path = Path(scratch) / "labels.i32"
         with path.open("xb+") as stream:
@@ -173,12 +175,13 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
 
 
 def _merge(a, b):
+    a[..., 26:] += b[..., 26:]
     a[..., :2] += b[..., :2]
     for k in (2, 3):
         op = np.minimum if k == 2 else np.maximum
-        op(a[..., k::4], b[..., k::4], out=a[..., k::4])
-    a[..., 4::4] += b[..., 4::4]
-    a[..., 5::4] += b[..., 5::4]
+        op(a[..., k:26:4], b[..., k:26:4], out=a[..., k:26:4])
+    a[..., 4:26:4] += b[..., 4:26:4]
+    a[..., 5:26:4] += b[..., 5:26:4]
 
 
 def catalog(tree, *, workers=1, block_pixels=2_097_152, wrap=True):
@@ -216,10 +219,13 @@ def catalog(tree, *, workers=1, block_pixels=2_097_152, wrap=True):
             _merge(result[i], result[c])
     out = Table(dict(_idx=np.arange(n), npix=result[:, 0].astype(np.int64),
                      intensity_sum=result[:, 1]))
+    variant = np.zeros(n, dtype=int)
     for axis, name in enumerate(("x", "y", "v")[:data.ndim]):
         j = 2+8*axis
         a, b = result[:, j:j+4], result[:, j+4:j+8]
         shift = (b[:, 1]-b[:, 0] < a[:, 1]-a[:, 0]) & wrap
+        if axis < 2:
+            variant += shift.astype(int) << axis
         chosen = np.where(shift[:, None], b, a)
         weight = np.where(result[:, 1] == 0, np.nan, result[:, 1])
         center = chosen[:, 2]/weight
@@ -227,6 +233,8 @@ def catalog(tree, *, workers=1, block_pixels=2_097_152, wrap=True):
         out[name+"_cen"] = center
         out[name+"_sigma"] = np.sqrt(np.where(variance < -1e-10, np.nan,
                                              np.maximum(variance, 0)))
+    xy = result[np.arange(n), 26+variant] / weight
+    out["xy_cov"] = xy - out["x_cen"] * out["y_cen"]
     return out
 
 

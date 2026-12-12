@@ -68,6 +68,7 @@ fn grow(
         &mut owner,
         order.iter().zip(x).map(|(&p, &v)| (p as usize, v)),
         true,
+        1,
     )?;
     Ok(nodes
         .into_iter()
@@ -107,6 +108,7 @@ fn process(
     owner: &mut [u32],
     samples: impl Iterator<Item = (usize, f64)>,
     retain: bool,
+    workers: usize,
 ) -> PyResult<Vec<Node>> {
     let size = owner.len();
     let mut redirect = Vec::new();
@@ -237,11 +239,13 @@ fn process(
         for (label, &i) in ids.iter().enumerate() {
             labels[i] = label as u32;
         }
-        for pixel in owner.iter_mut() {
-            if *pixel != u32::MAX {
-                *pixel = labels[redirect[*pixel as usize]];
+        parallel_pixels(owner, workers, |chunk| {
+            for pixel in chunk {
+                if *pixel != u32::MAX {
+                    *pixel = labels[redirect[*pixel as usize]];
+                }
             }
-        }
+        });
         for i in ids {
             nodes[i].smallest = labels[i] as usize;
             for c in &mut nodes[i].children {
@@ -272,6 +276,19 @@ impl PartialOrd for Entry {
     }
 }
 
+// Bound task overhead for small cubes. Growth itself follows the global sort order.
+fn parallel_pixels(pixels: &mut [u32], workers: usize, operation: impl Fn(&mut [u32]) + Sync) {
+    let step = pixels.len().div_ceil(workers).max(262144);
+    std::thread::scope(|scope| {
+        let mut chunks = pixels.chunks_mut(step);
+        let first = chunks.next().unwrap();
+        for chunk in chunks {
+            scope.spawn(|| operation(chunk));
+        }
+        operation(first);
+    });
+}
+
 #[pyfunction]
 fn compact(
     values: Vec<PyReadonlyArray1<f64>>,
@@ -282,6 +299,7 @@ fn compact(
     min_npix: usize,
     delta: f64,
     single: bool,
+    workers: usize,
 ) -> PyResult<Vec<(usize, usize, f64, f64, Vec<usize>)>> {
     let out = owner.as_slice_mut()?;
     if !(2..=3).contains(&shape.len())
@@ -289,6 +307,7 @@ fn compact(
         || shape.iter().try_fold(1usize, |a, b| a.checked_mul(*b)) != Some(out.len())
         || periodic.len() != shape.len()
         || orders.len() != values.len()
+        || !(1..=64).contains(&workers)
     {
         return Err(PyValueError::new_err("invalid compact tree layout"));
     }
@@ -304,7 +323,7 @@ fn compact(
             heap.push(Entry(x[0], p[0] as usize, i, 0));
         }
     }
-    out.fill(u32::MAX);
+    parallel_pixels(out, workers, |part| part.fill(u32::MAX));
     let samples = std::iter::from_fn(|| {
         let Entry(level, p, i, j) = heap.pop()?;
         let (x, indices) = runs[i];
@@ -314,7 +333,7 @@ fn compact(
         Some((p, level))
     });
     let nodes = process(
-        &shape, &periodic, min_npix, delta, single, out, samples, false,
+        &shape, &periodic, min_npix, delta, single, out, samples, false, workers,
     )?;
     Ok(nodes
         .into_iter()
