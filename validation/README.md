@@ -20,7 +20,34 @@ python tools/survey.py /tmp/astro-inputs
 python tools/pipeline.py /tmp/astro-inputs/reduced_TAN_C14.fits
 ```
 
-## What the measurements cover
+## Version 0.4 workflow
+
+With 0.4.0 installed in the active environment, use a separate environment
+for the published 0.3.0 wheel.
+
+```sh
+python -m venv /tmp/astro-previous
+/tmp/astro-previous/bin/python -m pip install astro-tree-rs==0.3.0
+python tools/end_to_end.py /tmp/astro-inputs/reduced_TAN_C14.fits /tmp/astro-previous/bin/python
+```
+
+[Workflow results](end_to_end.jsonl) include three rounds of five fresh
+processes. The middle round runs in reverse order. In upstream mode,
+the package field identifies the wrapper, which delegates construction to
+astrodendro 0.3.1. Previous mode uses the 0.3.0 Rust constructor. Both
+use astrodendro for centroid calculations and compressed HDF5 output.
+Serial, parallel and disk use the compact API with one, four and four
+workers respectively. Disk mode maps the input and uses scratch space
+with NumPy tie ordering. Timings exclude imports, validation, catalog
+serialization and disk synchronization. The filesystem cache may be warm.
+Peak RSS can include an inherited high-water mark from the validating
+parent process on Linux, so avoid using these rows for memory comparisons.
+
+The runner reloads every HDF5 output and checks data, labels and Newick
+trees against the reference. It also compares IDs and all three centroid
+coordinates with an absolute tolerance of 1e-8 pixels.
+
+## Earlier compatibility measurements
 
 * [Comparison](comparison.jsonl) contains three fresh processes per backend
   per input, alternating order. Timing starts after FITS decoding. Peak RSS
@@ -39,7 +66,7 @@ python tools/pipeline.py /tmp/astro-inputs/reduced_TAN_C14.fits
   writes a compressed HDF5 tree. It excludes imports, verification, disk
   synchronization and catalog serialization. Filesystem caches may be warm.
   IDs matched and centroid differences were at most 1e-8 pixels.
-  Median wall time fell from 10.604 s to 1.589 s. The HDF5 writer now
+  Median wall time fell from 10.604 s to 1.589 s. The earlier HDF5 writer
   accounts for most of the elapsed time.
 * [0.2.0](v0.2.0.jsonl) and [0.3.0 pilot](v0.3.0.jsonl) are separate early
   runs. They document run-to-run variability. HI4PI construction in the
