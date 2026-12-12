@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>astro-tree-rs · Astronomical dendrograms in Rust</title>
-<meta name="description" content="Follow intensity peaks into a dendrogram and compare Rust and Python runtimes on six astrodendro benchmarks.">
+<meta name="description" content="Follow intensity peaks into a dendrogram and compare Rust and Python runtimes on three observations and six regression cases.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
 <nav><a href="#bench">Benchmarks</a><a href="#start">Quickstart</a><a href="https://github.com/yonidavidson/astro-tree-rs">GitHub ↗</a></nav></header>
 <main id="top">
 <section class="hero">
-<div class="intro"><small>RUST + PYTHON &nbsp; / &nbsp; 0.2.0</small>
+<div class="intro"><small>RUST + PYTHON &nbsp; / &nbsp; 0.3.0</small>
 <h1>From peaks<br>to <em>branches.</em></h1>
 <p>Trace the structure of interstellar clouds in astronomical images and data cubes. Build an astrodendro tree in Rust and explore it in Python.</p>
 <a class="cta" href="#start">Get started <span>→</span></a><a class="secondary" href="#bench">See timings ↓</a></div>
@@ -23,25 +23,23 @@
 <section id="bench">
 <small>01 &nbsp; / &nbsp; PERFORMANCE</small>
 <h2>How much time does Rust save?</h2>
-<p>On the L1448 ¹³CO cube, both versions found 139 structures and 73 leaves. Peak process memory fell from 126 to 86 MiB. Select a case to compare median construction times. The six FITS cases use two inputs with different pruning settings.</p>
+<p>Reading a 10.1-million-voxel HI4PI cube, building the tree, computing centroids and saving to HDF5 took <b>1.59 seconds</b>, down from 10.60. Both runs found 431 structures. Centroids agreed within 10⁻⁸ pixels.</p>
 <div class="cases" role="group" aria-label="Benchmark case"></div>
 <div class="chart" aria-live="polite"><div><strong id="speed"></strong><div id="note"></div></div><div class="bars">
 <div><span id="label"></span><b id="old"></b></div><div class="bar"></div>
 <div><span>astro-tree-rs</span><b id="new"></b></div><div class="bar" id="fast"></div>
 </div></div>
 <p id="params"></p>
-<details><summary>Method and limitations</summary><p>L1448 uses three fresh processes per backend. The other cases use four alternating warm runs on an AMD EPYC 9V74 using Python 3.12.14, NumPy 2.3.5 and Rust 1.88. Timings include pixel selection, sorting, tree growth and Python indexing. They exclude FITS reading and catalog analysis.</p>
-<p>The six FITS cases compare against astrodendro 0.3.1. Replacing its background sort with a sparse index brings the Rust advantage down to 4.6–20.6×. The synthetic cube uses that improved Python baseline. Results depend on the workload. The L1448 sample is small. Survey-scale performance remains untested.</p>
-<a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/results.txt">FITS timings ↗</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/control.txt">Sparse index comparison ↗</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/observation.txt">L1448 runs ↗</a></details>
+<details><summary>Method and limitations</summary><p>The workflow includes FITS reading, construction, centroid calculations and compressed HDF5 tree output. The other cases measure construction only. The three observations use three fresh processes per backend. For HI4PI, peak memory through construction fell from 1,003 to 154 MiB.</p>
+<p>The six smaller FITS cases and synthetic cube use four alternating warm runs on AMD EPYC 9V74 with Python 3.12.14, NumPy 2.3.5 and Rust 1.88. The synthetic cube compares against Python with sparse indexing. Other cases compare against astrodendro 0.3.1. Thresholds and data density affect performance. These are individual fields, not a full survey.</p>
+<a href="https://github.com/yonidavidson/astro-tree-rs/tree/main/validation">Observation results ↗</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/results.txt">FITS timings ↗</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/control.txt">Sparse index comparison ↗</a></details>
 </section>
 <section id="start"><small>02 &nbsp; / &nbsp; QUICKSTART</small>
 <h2>Build your first tree</h2>
-<p>On Linux x86-64 with glibc 2.34+ and standard CPython 3.10+, install the prebuilt wheel in a fresh virtual environment. Tested with Python 3.12.</p>
-<pre><code>python -m venv .venv
-. .venv/bin/activate
-python -m pip install https://yonidavidson.github.io/astro-tree-rs/downloads/astro_tree_rs-0.2.0-cp310-abi3-manylinux_2_34_x86_64.whl
-astro-tree --help</code></pre>
-<p><a href="downloads/astro_tree_rs-0.2.0-cp310-abi3-manylinux_2_34_x86_64.whl">Linux wheel ↓</a> · <a href="downloads/SHA256SUMS">SHA-256</a> · <a href="https://github.com/yonidavidson/astro-tree-rs#install-020">Source build ↗</a></p>
+<p>Choose your platform to install the prebuilt wheel in a fresh Python 3.12 environment. The command uses the GitHub release directly.</p>
+<div class="cases" id="platforms" role="group" aria-label="Install platform"></div>
+<pre><code id="install"></code></pre>
+<p><a href="https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.3.0">Wheels and checksums ↗</a> · <a href="https://github.com/yonidavidson/astro-tree-rs#install-030">Source build ↗</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/examples/first-tree.ipynb">Jupyter tutorial ↗</a></p>
 <p>Run this Python example to reproduce the tree shown in the film.</p>
 <pre><code>from importlib.resources import files
 from astropy.io import fits

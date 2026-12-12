@@ -1,0 +1,45 @@
+name: Publish verified release to PyPI
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub release tag (vX.Y.Z)
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify the exact release wheels
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D dist -p '*.whl' -p SHA256SUMS
+          cd dist
+          test "$(ls *.whl | wc -l)" -eq 4
+          sha256sum --check --strict SHA256SUMS
+          sha256sum *.whl | diff - SHA256SUMS
+          for wheel in *.whl; do
+            [[ "$wheel" == "astro_tree_rs-${TAG#v}-"* ]]
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified
+          path: dist/*.whl
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: verified
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

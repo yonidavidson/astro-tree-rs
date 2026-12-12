@@ -3,82 +3,63 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connec
   film.play().catch(()=>{ /* Native controls remain available. */ });
 }
 const cases = [
-  [
-    "2D / 1",
-    83.21,
-    2.29,
-    36.3,
-    37
-  ],
-  [
-    "2D / 2",
-    86.1,
-    6.29,
-    13.7,
-    530
-  ],
-  [
-    "2D / 3",
-    78.19,
-    2.24,
-    34.92,
-    44
-  ],
-  [
-    "3D / 1",
-    120.53,
-    4.4,
-    27.39,
-    40
-  ],
-  [
-    "3D / 2",
-    123.5,
-    11.92,
-    10.36,
-    979
-  ],
-  [
-    "3D / 3",
-    113.82,
-    4.34,
-    26.22,
-    26
-  ],
-  [
-    "Synthetic cube",
-    2914.03,
-    189.54,
-    15.37,
-    1140
-  ],
-  [
-    "L1448",
-    1581.94,
-    101.16,
-    15.64,
-    139
-  ]
+  ["2D / 1", 77.5, 1.18, 65.89, 37],
+  ["2D / 2", 79.38, 5.72, 13.88, 530],
+  ["2D / 3", 75.53, 1.18, 64.15, 44],
+  ["3D / 1", 108.7, 1.6, 67.96, 40],
+  ["3D / 2", 113.45, 10.04, 11.3, 979],
+  ["3D / 3", 107.46, 1.39, 77.04, 26],
+  ["Synthetic cube", 2579.88, 49.28, 52.35, 1140],
+  ["L1448", 1373.85, 23.45, 58.58, 139],
+  ["Herschel", 1932.31, 31.86, 60.65, 648],
+  ["HI4PI", 9365.95, 117.59, 79.65, 431],
+  ["Full workflow", 10603.67, 1589.44, 6.67, 431]
 ];
 const el = id=>document.getElementById(id);
 const group = document.querySelector('.cases');
 function show(i){
   const [,old,time,ratio,n]=cases[i];
-  [...group.children].forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j));
+  [...group.children].forEach((btn,j)=>btn.setAttribute('aria-pressed',i===Number(btn.dataset.index)));
   el('speed').textContent=ratio+'×';
   el('note').textContent='speedup · '+n+' structures';
   el('label').textContent=i===6?'Python + sparse index':'astrodendro 0.3.1';
   el('old').textContent=old.toFixed(2)+' ms';
   el('new').textContent=time.toFixed(2)+' ms';
   el('fast').style.width=(100*time/old)+'%';
-  el('params').textContent=i===7?'53 × 105 × 105 · minimum 1 · delta 0.3 · 20 pixels':i===6?'80 × 96 × 96 · minimum 0.5 · delta 1 · 20 pixels':
+  el('params').textContent=i===10?'HI4PI · FITS to centroid catalog and HDF5 tree':
+    i===9?'450 × 150 × 150 · minimum 1 K · delta 0.5 · 20 pixels':
+    i===8?'1530 × 1719 · minimum 3 MJy/sr · delta 0.5 · 20 pixels':
+    i===7?'53 × 105 × 105 · minimum 1 · delta 0.3 · 20 pixels':i===6?'80 × 96 × 96 · minimum 0.5 · delta 1 · 20 pixels':
     (i<3?'400 × 400 · minimum 2.5':'51 × 51 × 51 · minimum 4.5')+
     [' · 20 pixels',' · no extra pruning',' · delta 1'][i%3];
 }
 cases.forEach(([name],i)=>{
   const btn=document.createElement('button');
   btn.textContent=name;
+  btn.dataset.index=i;
   btn.onclick=()=>show(i);
-  group.append(btn);
+  if (i>=7) group.prepend(btn); else group.append(btn);
 });
-show(7);
+
+show(10);
+
+const platforms = [
+  ['Linux x86-64', 'manylinux2014_x86_64.manylinux_2_17_x86_64'],
+  ['macOS · Apple Silicon', 'macosx_11_0_arm64'],
+  ['macOS · Intel', 'macosx_10_12_x86_64'],
+  ['Windows x64', 'win_amd64']
+];
+platforms.forEach(([label,tag], i)=>{
+  const button=document.createElement('button');
+  button.textContent=label;
+  button.onclick=()=>{
+    for (const b of el('platforms').children) b.setAttribute('aria-pressed',b===button);
+    const activate=i===3?'.venv\\Scripts\\Activate.ps1':'. .venv/bin/activate';
+    el('install').textContent=`python -m venv .venv
+${activate}
+python -m pip install https://github.com/yonidavidson/astro-tree-rs/releases/download/v0.3.0/astro_tree_rs-0.3.0-cp310-abi3-${tag}.whl
+astro-tree --help`;
+  };
+  el('platforms').append(button);
+});
+el('platforms').firstElementChild.click();

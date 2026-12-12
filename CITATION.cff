@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Cite the version of astro-tree-rs used in your analysis and credit astrodendro separately."
+title: "astro-tree-rs"
+type: software
+version: "0.3.0"
+authors:
+  - family-names: Davidson
+    given-names: Yoni
+license: MIT
+repository-code: "https://github.com/yonidavidson/astro-tree-rs"
+url: "https://yonidavidson.github.io/astro-tree-rs/"
+keywords:
+  - astronomy
+  - dendrograms
+  - Rust
+  - Python

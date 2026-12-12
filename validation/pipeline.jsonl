@@ -1,0 +1,6 @@
+{"backend": "rust", "total": 1.6222706460011977, "read_and_build": 0.17725703500036616, "catalog": 0.3381451709992689, "structures": 431}
+{"backend": "python", "total": 10.675270286999876, "read_and_build": 9.238739262998934, "catalog": 0.3542771200009156, "structures": 431}
+{"backend": "python", "total": 10.57200817500052, "read_and_build": 8.962291001000267, "catalog": 0.4786636860008002, "structures": 431}
+{"backend": "rust", "total": 1.4796333590002178, "read_and_build": 0.11808036799993715, "catalog": 0.33785841399912897, "structures": 431}
+{"backend": "rust", "total": 1.589444128998366, "read_and_build": 0.11855143699904147, "catalog": 0.3690732670002035, "structures": 431}
+{"backend": "python", "total": 10.603673240999342, "read_and_build": 9.233494702999451, "catalog": 0.32121483300034015, "structures": 431}
