@@ -19,7 +19,7 @@ from astro_tree_rs.storage import _parse
 
 def test_differential():
     rng = np.random.default_rng(901)
-    for case in range(int(os.getenv("ASTRO_TREE_CASES", "150"))):
+    for case in range(int(os.getenv("ASTRO_TREE_CASES", "1000"))):
         shape = tuple(rng.integers(1, 9, size=2+case%2))
         x = rng.normal(size=shape).astype(["f4", "f8", ">f4", ">f8"][case%4])
         if case % 3 == 0:

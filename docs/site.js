@@ -13,7 +13,7 @@ const cases = [
   ["L1448", 1373.85, 23.45, 58.58, 139],
   ["Herschel", 1932.31, 31.86, 60.65, 648],
   ["HI4PI", 9365.95, 117.59, 79.65, 431],
-  ["Full workflow", 10603.67, 1589.44, 6.67, 431]
+  ["Full workflow", 10503.65, 425.91, 24.66, 431]
 ];
 const el = id=>document.getElementById(id);
 const group = document.querySelector('.cases');

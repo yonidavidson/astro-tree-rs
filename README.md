@@ -4,7 +4,7 @@ Build astronomical dendrograms from images and spectral cubes in Rust, then use
 [astrodendro](https://github.com/dendrograms/astrodendro) for analysis, plotting
 and serialization. [Watch the film and compare timings](https://yonidavidson.github.io/astro-tree-rs/).
 
-## Install 0.3.0
+## Install 0.4.0
 
 Install from [PyPI](https://pypi.org/project/astro-tree-rs/) in a fresh
 Python 3.12 environment. Pip selects the wheel for your platform.
@@ -18,8 +18,8 @@ python -m pip install astro-tree-rs
 astro-tree --help
 ```
 
-For reproducibility, pin `astro-tree-rs==0.3.0`. You can also
-[download the release wheels and checksums](https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.3.0).
+For reproducibility, pin `astro-tree-rs==0.4.0`. You can also
+[download the release wheels and checksums](https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.4.0).
 
 | System | Wheel platform |
 |---|---|
@@ -33,14 +33,39 @@ peak identification, plotting, validation and a FITS round trip.
 Install Jupyter in the same environment to run it.
 
 For a source build, install a current stable Rust toolchain and platform
-linker, then run `python -m pip install .` from a checkout. CI tests the four platforms above with Python 3.12. This project depends on astrodendro 0.3.1 internals.
+linker, then run `python -m pip install .` from a checkout. CI tests the four platforms above with Python 3.12. The compatibility API depends on astrodendro 0.3.1 internals.
 We constrain NumPy to 2.0–2.3 because NumPy 2.5.5 failed upstream position
 angle and catalog tests. The tested version is 2.3.5.
 
-## Use Python
+## Compact trees and catalogs
+
+For floating-point images and cubes, use this API to compute, measure, save
+and load trees without importing astrodendro. The wheel still installs
+astrodendro for existing scripts, plotting and reference checks.
+
+```python
+from astropy.io import fits
+from astro_tree_rs import build, catalog, load
+
+data = fits.getdata("l1448_13co.fits")
+tree = build(data, min_value=1, min_delta=0.3, min_npix=20)
+table = catalog(tree, workers=4)
+tree.save_to("cloud.h5", workers=4)
+print(len(load("cloud.h5")), table[:3])
+```
+
+Catalog rows include descendants, pixel counts, summed intensities,
+weighted centroids and axis dispersions in pixels (x, y and optionally v,
+with velocity on NumPy axis 0). Use the compatibility API below for
+physical units, beam corrections and WCS catalogs. Rust grows the tree
+in order, then parallelizes moment accumulation and HDF5 chunk compression.
+Astropy and h5py handle metadata and reading. Rust writes FITS image
+blocks and prepares shuffled, compressed HDF5 chunks. Loading is eager.
+
+## Python compatibility
 
 Change your constructor import to `from astro_tree_rs import Dendrogram`.
-The standalone `compute` function accepts the same arguments.
+The `compute` function accepts the same arguments.
 
 ```python
 from importlib.resources import files
@@ -90,15 +115,48 @@ not a copy of the input FITS extensions. Use `--hdu 1` for the first
 extension instead of the primary HDU. Repeat `--periodic-axis` for each
 wrapped axis. The CLI will not overwrite an existing file. It requires a
 filesystem with hard links. The optional `--verify` constructs both trees
-in memory and checks labels, ordered hierarchy, extrema, peaks and counts
+in memory and checks labels, ordered hierarchy and heights
 before saving. Start with a cutout on memory-constrained machines.
+
+### Larger files
+
+```sh
+mkdir scratch
+astro-tree l1448_13co.fits cloud-large.h5 --min-value 1 --min-delta 0.3 --min-npix 20 --workers 4 --catalog cloud.ecsv --scratch scratch
+```
+
+Use an uncompressed, memory-mappable floating-point FITS image.
+The CLI cleans temporary files. In Python, pass a C-contiguous array
+and a fresh scratch directory to `build`. Keep its `labels.i32` file
+until you release the tree. Budget four disk bytes per voxel for labels
+plus sorting files and output. Tree nodes still use RAM.
+The default NumPy ordering needs one in-memory index per selected pixel.
+For external sorting use `--tie-order flat --block-pixels 4194304`.
+This breaks equal intensities by descending flat index and can change
+assignments (three voxels on the tested HI4PI field). Use NumPy ordering
+for reference comparisons. Use `--compression none` for raw HDF5.
 
 ## Evidence and reproduction
 
-**A full HI4PI workflow took 1.59 s instead of 10.60 s (6.7×)**.
-This includes FITS input, construction, an astrodendro centroid catalog and
-compressed HDF5 tree output. All 431 structure IDs matched, and all three
-centroids agreed within 1e-8 pixels per structure.
+**The full HI4PI workflow took 0.426 s with four workers**, 3.5× faster
+than v0.3 and 24.7× faster than astrodendro on this field. Times include
+FITS reading, tree construction, an in-memory centroid catalog and
+compressed HDF5 tree output. Imports and validation are outside the timer.
+
+| Implementation | Total (s) | Catalog (s) | HDF5 (s) |
+|---|---:|---:|---:|
+| astrodendro 0.3.1 | 10.504 | 0.311 | 1.079 |
+| v0.3.0 | 1.484 | 0.310 | 1.055 |
+| v0.4.0 single worker | 0.579 | 0.027 | 0.461 |
+| v0.4.0 four workers | 0.426 | 0.024 | 0.272 |
+| v0.4.0 four workers with scratch | 0.423 | 0.024 | 0.239 |
+
+Independent medians of three fresh processes per mode. All 431 IDs,
+labels, input values and serialized hierarchies matched. Three centroid
+coordinates per structure agreed to 1e-8 pixels. See [raw runs](validation/end_to_end.jsonl).
+Reproduce on Linux with Python 3.12 using
+`python tools/end_to_end.py reduced_TAN_C14.fits /path/to/v0.3.0/bin/python`.
+The measurements below cover earlier compatibility builds.
 
 ### Construction only
 
@@ -139,7 +197,7 @@ From the source checkout with Rust installed, run:
 
 ```sh
 python -m pip install '.[test]' PyQt6
-python -m pytest -q test_tree.py test_usage.py
+ASTRO_TREE_CASES=10000 python -m pytest -q test_tree.py test_usage.py test_engine.py
 QT_QPA_PLATFORM=offscreen python tools/test_upstream.py
 python benchmark.py
 python compare.py

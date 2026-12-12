@@ -197,7 +197,11 @@ fn process(
         }
         nodes[target].smallest = nodes[target].smallest.min(p);
         nodes[target].count += 1;
+        // Python min(new, old) and max(new, old) keep the new sign on ±0 ties.
         nodes[target].low = level;
+        if level >= nodes[target].peak {
+            nodes[target].peak = level;
+        }
         for &i in &absorb {
             links[i] = target;
             if !retain {
@@ -208,7 +212,12 @@ fn process(
             nodes[i].count = 0;
             let pixels = std::mem::take(&mut nodes[i].pixels);
             nodes[target].pixels.extend(pixels);
-            nodes[target].peak = nodes[target].peak.max(nodes[i].peak);
+            if nodes[i].peak >= nodes[target].peak {
+                nodes[target].peak = nodes[i].peak;
+            }
+            if nodes[i].low <= nodes[target].low {
+                nodes[target].low = nodes[i].low;
+            }
         }
     }
 
