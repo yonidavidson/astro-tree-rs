@@ -6,6 +6,46 @@ cube and Herschel 350 µm map are public tutorial products hosted by
 These are individual fields. No full-sky survey was processed. No input
 observations are redistributed here.
 
+## Growth and ordering in version 0.6
+
+With the survey samples below and a separate v0.5.0 Python environment,
+reproduce the measurements on Linux with CPython 3.12 and NumPy 2.3.5.
+
+```sh
+python tools/growth.py /tmp/astro-inputs /path/to/v0.5.0/bin/python
+python tools/ordering.py /tmp/astro-inputs
+python tools/dense.py
+python tools/xdf.py xdf.fits
+```
+
+[Growth results](growth.jsonl) show four fresh processes per configuration,
+rotating order each round. Medians include selection, sorting, growth,
+labeling and construction of the Python hierarchy. The disk case includes
+label flushing and sort cleanup. FITS opening, validation, output and
+catalogs are excluded. File caches can be warm. Hashes of the full label
+map and serialized tree agreed across all implementations per input.
+
+| Input | v0.5 one worker | v0.5 four workers | v0.6 one worker | v0.6 four workers |
+|---|---:|---:|---:|---:|
+| Synthetic separated cube | 407.33 ms | 415.23 ms | 528.87 ms | 223.12 ms |
+| HI4PI in memory | 87.47 ms | 82.07 ms | 86.81 ms | 81.89 ms |
+| HI4PI with scratch | 143.62 ms | 114.65 ms | 145.52 ms | 105.95 ms |
+
+The synthetic cube has four separated regions in a 128³ volume. It
+allows four growth partitions. The new single-worker gather path was
+slower on this input. HI4PI allowed one growth partition. Small timing
+differences can be noise. [Dense ramp results](dense06.jsonl) show
+sampled total RSS of 257 MiB in memory and 249 MiB with NumPy scratch,
+compared with 353 and 345 MiB in the earlier run described below.
+These are separate runs with a simple one-component ramp.
+
+[External ordering results](ordering.jsonl) compare to the default
+NumPy path using 131,071 pixels per block. Flat ordering changed three
+HI4PI labels and the hierarchy. Automatic ordering reproduced both
+reference trees exactly. Checked ordering refused HI4PI because of ties
+and completed Herschel. The [XDF rerun](xdf06.jsonl) uses the same
+reference checks and data as the original comparison below.
+
 ## Hubble XDF in version 0.5
 
 The [XDF survey](https://archive.stsci.edu/prepds/xdf/) F435W mosaic

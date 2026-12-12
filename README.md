@@ -231,6 +231,15 @@ checks labeling and moments. Dense data can use much more memory.
 
 ## Evidence and reproduction
 
+### Version 0.6 growth and memory
+
+On a synthetic cube with four disconnected regions, four-worker
+construction took 223 ms versus 415 ms in v0.5. One worker took
+529 ms versus 407 ms. On HI4PI, four-worker in-memory construction
+was nearly unchanged at 82 ms. Automatic ordering matched the NumPy
+labels and hierarchy for both HI4PI and Herschel. See the
+[full comparisons and limitations](validation/README.md).
+
 ### Hubble eXtreme Deep Field
 
 On a 10,500 × 10,500 F435W mosaic, all 3,053 structures and 2,354

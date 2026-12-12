@@ -1,0 +1,6 @@
+{"input": "HI4PI", "mode": "flat", "mismatches": 3, "hierarchy_equal": false}
+{"input": "HI4PI", "mode": "auto", "mismatches": 0, "hierarchy_equal": true}
+{"input": "HI4PI", "mode": "checked", "ties_rejected": true}
+{"input": "Herschel", "mode": "flat", "mismatches": 0, "hierarchy_equal": true}
+{"input": "Herschel", "mode": "auto", "mismatches": 0, "hierarchy_equal": true}
+{"input": "Herschel", "mode": "checked", "mismatches": 0, "hierarchy_equal": true}

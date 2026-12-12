@@ -36,9 +36,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(Path(_
             page.wait_for_function("document.querySelector('video').currentTime > 0.1")
             page.evaluate("document.querySelector('video').pause()")
         if width <= 600:
+            page.select_option("#case-picker", label="Separate regions")
+            assert page.inner_text("#candidate") == "v0.6 · 4 workers"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.select_option("#case-picker", label="HI4PI")
         else:
-            page.get_by_role("button", name="HI4PI").click()
+            page.get_by_role("button", name="HI4PI", exact=True).click()
         assert "450" in page.inner_text("#params")
         page.get_by_role("button", name="Windows PowerShell").click()
         assert "Activate.ps1" in page.inner_text("#install")

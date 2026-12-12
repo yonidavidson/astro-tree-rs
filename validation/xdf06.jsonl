@@ -1,0 +1,4 @@
+{"mode": "reference", "seconds": 55.52838063999661, "structures": 3053, "shape": [10500, 10500], "leaves": 2354}
+{"mode": "memory", "seconds": 0.23883907400158932, "block": null, "max_pixel_errors": [0.0, 0.0], "labels_and_tree_equal": true}
+{"mode": "scratch", "seconds": 0.712133166998683, "block": 524287, "max_pixel_errors": [0.0, 0.0], "labels_and_tree_equal": true}
+{"mode": "scratch", "seconds": 0.5775046080016182, "block": 4194304, "max_pixel_errors": [0.0, 0.0], "labels_and_tree_equal": true}
