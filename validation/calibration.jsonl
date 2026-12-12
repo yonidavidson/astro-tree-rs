@@ -1,0 +1,2 @@
+{"input": "HI4PI", "count": 431, "max_abs_error": {"flux": [1.1641532182693481e-10, "Jy"], "v_rms": [6.240298944248934e-08, "m / s"]}}
+{"input": "Herschel", "count": 648, "max_abs_error": {"flux": [1.1368683772161603e-12, "Jy"], "major_sigma": [1.8312504290740605e-12, "deg"], "minor_sigma": [5.4195706082615924e-12, "deg"], "radius": [1.1666842839042069e-11, "deg"]}}

@@ -40,6 +40,37 @@ python tools/survey.py /tmp/astro-inputs
 python tools/pipeline.py /tmp/astro-inputs/reduced_TAN_C14.fits
 ```
 
+## Version 0.5 physical catalogs
+
+Run `python tools/calibration.py /tmp/astro-inputs` after the downloads above.
+[Results](calibration.jsonl) compare compact and reference catalogs by ID.
+The HI4PI comparison uses the FITS rest frequency, channel width, beam
+and brightness temperature units. The nominal pixel area is the product
+of the two absolute spatial increments. Their geometric mean is the
+equivalent square width. Because the scales differ, only flux and velocity
+dispersion are checked. The Herschel exercise assumes MJy/sr from the
+tutorial and uses square six-arcsecond pixels. It compares flux, both
+principal dispersions and geometric mean radius. Agreement tests the
+implementations with shared assumptions. It does not validate a telescope
+calibration or account for variations in projected area across the field.
+
+## Dense synthetic memory check
+
+Run `python tools/dense.py` on Linux. For each mode a fresh process maps
+a float32 ramp with 8,388,608 distinct selected voxels, one connected
+component and no ties. The parent samples Linux process status about
+every 5 ms. [Sampled peaks](dense.jsonl) are in KiB and may miss spikes.
+
+| Mode | Anonymous RSS (MiB) | Total RSS (MiB) |
+|---|---:|---:|
+| In memory | 312 | 353 |
+| Scratch with NumPy ordering | 86 | 345 |
+| Scratch with flat ordering | 26 | 218 |
+
+The file-backed pages count toward total RSS. The default order mostly
+reduces anonymous memory in this case. Many small structures require more
+tree metadata. The flat mode can change results on tied intensities.
+
 ## Version 0.4 workflow
 
 With 0.4.0 installed in the active environment, use a separate environment

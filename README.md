@@ -1,8 +1,9 @@
 # astro-tree-rs
 
-Build astronomical dendrograms from images and spectral cubes in Rust, then use
-[astrodendro](https://github.com/dendrograms/astrodendro) for analysis, plotting
-and serialization. [Watch the film and compare timings](https://yonidavidson.github.io/astro-tree-rs/).
+Build astronomical dendrograms from images and spectral cubes, measure
+sources and explore their hierarchy in Python. The Rust engine supports
+standalone analysis and [astrodendro](https://github.com/dendrograms/astrodendro)
+compatibility. [Watch the film and compare timings](https://yonidavidson.github.io/astro-tree-rs/).
 
 ## Install 0.5.0
 
@@ -215,6 +216,13 @@ with scratch, compared with 55.414 s for astrodendro. FITS opening,
 catalogs and verification are excluded. This sparse field is one
 observation. [Raw measurements](validation/xdf.jsonl) and
 [reproduction instructions](validation/README.md).
+
+### Physical measurements and dense inputs
+
+[Catalog comparisons](validation/calibration.jsonl) cover 431 HI4PI
+structures and 648 Herschel structures. The largest absolute flux
+difference from astrodendro was below 1.2 × 10⁻¹⁰ Jy. See the
+[method and memory measurements](validation/README.md) for assumptions.
 
 ### HI4PI workflow in version 0.4
 
