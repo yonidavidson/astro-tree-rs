@@ -7,11 +7,19 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from astropy.io import fits
 from astropy.wcs import WCS
-from . import compute, periodic_neighbours
+from . import build, catalog, Tree
 
 
 def verify(tree, reference):
     """Check label IDs, ordered topology, extrema and peak coordinates."""
+    if isinstance(tree, Tree):
+        if (tree.children != {s.idx: [c.idx for c in s.children] for s in reference}
+                or tree.roots != [s.idx for s in reference.trunk]
+                or not np.array_equal(tree.index_map, reference.index_map)
+                or any(tree.heights[s.idx] != s.height for s in reference)):
+            raise ValueError("compact tree differs from astrodendro, no output written")
+        return
+
     def signature(t):
         return [(s.idx, [c.idx for c in s.children], s.vmin, s.vmax,
                  s.get_peak(), s.get_npix()) for s in t]
@@ -33,7 +41,23 @@ def main(argv=None):
                         help="repeat for each periodic NumPy axis")
     parser.add_argument("--verify", action="store_true",
                         help="also compute with astrodendro and compare before saving")
+    parser.add_argument("--workers", type=int, default=1, help="catalog and compression threads (1..64)")
+    parser.add_argument("--compression", choices=["gzip", "none"], default="gzip", help="HDF5 only")
+    parser.add_argument("--catalog", type=Path, help="new ECSV pixel statistics file")
+    parser.add_argument("--scratch", type=Path, help="existing directory for disk-backed construction")
+    parser.add_argument("--block-pixels", type=int, default=2_097_152)
+    parser.add_argument("--tie-order", choices=["numpy", "flat"], default="numpy",
+                        help="flat enables external sorting, and can change tied merges")
     args = parser.parse_args(argv)
+    if not 1 <= args.workers <= 64 or args.block_pixels < 1:
+        parser.error("use 1..64 workers and a positive block size")
+    if args.catalog and (args.catalog.exists() or args.catalog.resolve() == args.output.resolve()
+                         or not args.catalog.parent.is_dir()):
+        parser.error("choose a distinct, new catalog file in an existing directory")
+    if args.scratch and not args.scratch.is_dir():
+        parser.error("--scratch needs an existing directory")
+    if args.scratch and args.input.suffix.lower() in (".gz", ".bz2", ".zip", ".xz"):
+        parser.error("decompress the FITS file before using --scratch")
     fmt = {".fits": "fits", ".h5": "hdf5", ".hdf5": "hdf5"}.get(args.output.suffix.lower())
     if not fmt:
         parser.error("expected a .fits, .h5 or .hdf5 output")
@@ -43,7 +67,7 @@ def main(argv=None):
             or args.min_npix < 0 or args.min_delta < 0):
         parser.error("use finite thresholds and nonnegative min-npix and min-delta")
     try:
-        with fits.open(args.input, memmap=False) as hdus:
+        with fits.open(args.input, memmap=bool(args.scratch)) as hdus:
             hdu = hdus[args.hdu]
             data = hdu.data
             if data is None or data.ndim not in (2, 3) or data.dtype.kind not in "iuf":
@@ -52,20 +76,40 @@ def main(argv=None):
             if axes and any(i < 0 or i >= data.ndim for i in axes):
                 parser.error("periodic axis outside the array")
             opts = dict(min_value=args.min_value, min_delta=args.min_delta,
-                        min_npix=args.min_npix, wcs=WCS(hdu.header),
-                        neighbours=periodic_neighbours(axes) if axes else None)
-            tree = compute(data, **opts)
-            if not len(tree):
-                parser.error("no structures survived the thresholds")
-            if args.verify:
-                verify(tree, compute(data, backend="python", **opts))
-            # A hard link publishes the complete file without clobbering a
-            # concurrently created destination, even though upstream overwrites.
-            with TemporaryDirectory(dir=args.output.parent) as directory:
-                tmp = Path(directory) / args.output.name
-                tree.save_to(str(tmp), format=fmt)
-                os.link(tmp, args.output)
-            print(f"{tree.compute_backend} | {len(tree)} structures | "
-                  f"{len(tree.leaves)} leaves | {args.output}")
+                        min_npix=args.min_npix, wcs=WCS(hdu.header))
+            if data.dtype.kind != "f" or args.verify:
+                from .compat import compute, periodic_neighbours
+                reference_options = dict(opts, neighbours=periodic_neighbours(axes) if axes else None)
+            if data.dtype.kind != "f":
+                if args.scratch or args.tie_order != "numpy" or args.compression != "gzip":
+                    parser.error("disk mode, flat ties and compression options require float data")
+                tree = compute(data, **reference_options)
+                if not len(tree):
+                    parser.error("no structures survived the thresholds")
+                with TemporaryDirectory(dir=args.output.parent) as directory:
+                    tmp = Path(directory) / args.output.name
+                    tree.save_to(str(tmp), format=fmt)
+                    os.link(tmp, args.output)
+                if args.catalog:
+                    catalog(tree, workers=args.workers).write(args.catalog, format="ascii.ecsv")
+                print(f"python | {len(tree)} structures | {len(tree.leaves)} leaves | {args.output}")
+                return
+            with TemporaryDirectory(dir=args.scratch) as directory:
+                tree = build(data, **opts, periodic_axes=axes or (),
+                             scratch=directory if args.scratch else None,
+                             tie_order=args.tie_order, block_pixels=args.block_pixels)
+                try:
+                    if not len(tree):
+                        parser.error("no structures survived the thresholds")
+                    if args.verify:
+                        verify(tree, compute(data, backend="python", **reference_options))
+                    if args.catalog:
+                        table = catalog(tree, workers=args.workers, block_pixels=args.block_pixels)
+                    tree.save_to(args.output, workers=args.workers, compression=args.compression)
+                    if args.catalog:
+                        table.write(args.catalog, format="ascii.ecsv")
+                    print(f"rust | {len(tree)} structures | {len(tree.leaf_ids)} leaves | {args.output}")
+                finally:
+                    del tree
     except (OSError, ValueError, IndexError, KeyError) as exc:
         parser.error(str(exc))

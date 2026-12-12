@@ -26,7 +26,7 @@ jobs:
           python -m pip install wheelhouse/*.whl pytest scipy
           python -m pip check
           astro-tree --help
-      - run: python -m pytest -q test_tree.py test_usage.py
+      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py
       - run: python tools/test_upstream.py
       - uses: actions/upload-artifact@v6
         with:

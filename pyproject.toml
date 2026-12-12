@@ -4,12 +4,12 @@ build-backend = "maturin"
 
 [project]
 name = "astro-tree-rs"
-version = "0.3.0"
+version = "0.4.0"
 requires-python = ">=3.10"
 description = "Rust acceleration for astrodendro with Python compatibility"
 readme = "README.md"
 license = {file = "LICENSE"}
-dependencies = ["numpy>=2.0,<2.4", "astrodendro==0.3.1"]
+dependencies = ["numpy>=2.0,<2.4", "astropy>=5", "h5py>=3", "astrodendro==0.3.1"]
 
 [tool.maturin]
 python-source = "python"

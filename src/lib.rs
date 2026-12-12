@@ -1,8 +1,15 @@
-use numpy::{PyArray1, PyReadonlyArray1};
+use numpy::{PyArray1, PyReadonlyArray1, PyReadwriteArray1};
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
+mod stats;
+mod storage;
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 struct Node {
     pixels: Vec<usize>,
+    first: usize,
+    smallest: usize,
+    count: usize,
     children: Vec<usize>,
     peak: f64,
     low: f64,
@@ -43,15 +50,6 @@ fn grow(
     {
         return Err(PyValueError::new_err("invalid shape"));
     }
-    let significant = |node: &Node, level: f64| {
-        let diff = node.peak - level;
-        node.pixels.len() >= min_npix
-            && if single {
-                diff as f32 >= delta as f32
-            } else {
-                diff >= delta
-            }
-    };
     // Store a compact owner ID per voxel, including the background.
     if order.len() >= u32::MAX as usize {
         return Err(PyValueError::new_err("too many active pixels"));
@@ -61,12 +59,71 @@ fn grow(
         .try_reserve_exact(size)
         .map_err(|_| pyo3::exceptions::PyMemoryError::new_err("owner map too large"))?;
     owner.resize(size, u32::MAX);
+    let nodes = process(
+        &shape,
+        &periodic,
+        min_npix,
+        delta,
+        single,
+        &mut owner,
+        order.iter().zip(x).map(|(&p, &v)| (p as usize, v)),
+        true,
+    )?;
+    Ok(nodes
+        .into_iter()
+        .enumerate()
+        .filter_map(|(id, node)| {
+            if node.pixels.is_empty() {
+                None
+            } else {
+                Some((
+                    id,
+                    PyArray1::from_vec(py, node.pixels).unbind(),
+                    node.children,
+                ))
+            }
+        })
+        .collect())
+}
+
+#[pymodule]
+fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(grow, m)?)?;
+    m.add_function(wrap_pyfunction!(compact, m)?)?;
+    m.add_function(wrap_pyfunction!(stats::moments, m)?)?;
+    m.add_function(wrap_pyfunction!(storage::encode, m)?)?;
+    m.add_class::<storage::FitsWriter>()?;
+    Ok(())
+}
+
+// The compatibility path keeps original pixel order for upstream mutation.
+// The standalone path uses a disk-backed owner map and stores only node metadata.
+fn process(
+    shape: &[usize],
+    periodic: &[bool],
+    min_npix: usize,
+    delta: f64,
+    single: bool,
+    owner: &mut [u32],
+    samples: impl Iterator<Item = (usize, f64)>,
+    retain: bool,
+) -> PyResult<Vec<Node>> {
+    let size = owner.len();
+    let mut redirect = Vec::new();
+    let significant = |node: &Node, level: f64| {
+        let diff = node.peak - level;
+        node.count >= min_npix
+            && if single {
+                diff as f32 >= delta as f32
+            } else {
+                diff >= delta
+            }
+    };
     let mut links = Vec::new();
     let mut nodes: Vec<Node> = Vec::new();
     let mut adjacent = Vec::with_capacity(6);
     let mut absorb = Vec::with_capacity(6);
-    for (&raw, &level) in order.iter().zip(x) {
-        let p = raw as usize;
+    for (p, level) in samples {
         if p >= size || owner[p] != u32::MAX {
             return Err(PyValueError::new_err("invalid pixel order"));
         }
@@ -78,7 +135,7 @@ fn grow(
             }
         };
         let mut stride = 1;
-        for (&size, &wrap) in shape.iter().zip(&periodic).rev() {
+        for (&size, &wrap) in shape.iter().zip(periodic).rev() {
             let coord = (p / stride) % size;
             if coord > 0 {
                 visit(p - stride);
@@ -93,7 +150,7 @@ fn grow(
             stride *= size;
         }
         // Upstream provisional IDs follow flat pixel order.
-        adjacent.sort_unstable_by_key(|&i| nodes[i].pixels[0]);
+        adjacent.sort_unstable_by_key(|&i| nodes[i].first);
         adjacent.dedup();
         absorb.clear();
         if adjacent.len() > 1 {
@@ -112,12 +169,21 @@ fn grow(
             1 => adjacent[0],
             _ => {
                 let id = nodes.len();
+                if id >= i32::MAX as usize {
+                    return Err(PyValueError::new_err("too many structures"));
+                }
                 links.push(id);
+                if !retain {
+                    redirect.push(id);
+                }
                 for &child in &adjacent {
                     links[child] = id;
                 }
                 nodes.push(Node {
                     pixels: vec![],
+                    first: p,
+                    smallest: p,
+                    count: 0,
                     children: adjacent.clone(),
                     peak: level,
                     low: level,
@@ -126,36 +192,124 @@ fn grow(
             }
         };
         owner[p] = target as u32;
-        nodes[target].pixels.push(p);
+        if retain {
+            nodes[target].pixels.push(p);
+        }
+        nodes[target].smallest = nodes[target].smallest.min(p);
+        nodes[target].count += 1;
         nodes[target].low = level;
         for &i in &absorb {
             links[i] = target;
+            if !retain {
+                redirect[i] = target;
+            }
+            nodes[target].smallest = nodes[target].smallest.min(nodes[i].smallest);
+            nodes[target].count += nodes[i].count;
+            nodes[i].count = 0;
             let pixels = std::mem::take(&mut nodes[i].pixels);
             nodes[target].pixels.extend(pixels);
             nodes[target].peak = nodes[target].peak.max(nodes[i].peak);
         }
     }
-    Ok(nodes
-        .into_iter()
-        .enumerate()
-        .filter_map(|(id, node)| {
-            if node.pixels.is_empty()
-                || (links[id] == id && node.children.is_empty() && !significant(&node, node.low))
-            {
-                None
-            } else {
-                Some((
-                    id,
-                    PyArray1::from_vec(py, node.pixels).unbind(),
-                    node.children,
-                ))
+
+    for (id, n) in nodes.iter_mut().enumerate() {
+        if links[id] == id && n.children.is_empty() && !significant(n, n.low) {
+            n.count = 0;
+            n.pixels.clear();
+        }
+    }
+    if !retain {
+        for i in 0..redirect.len() {
+            redirect[i] = root(i, &mut redirect);
+        }
+        let mut ids: Vec<_> = (0..nodes.len()).filter(|&i| nodes[i].count != 0).collect();
+        ids.sort_unstable_by_key(|&i| nodes[i].smallest);
+        let mut labels = vec![u32::MAX; nodes.len()];
+        for (label, &i) in ids.iter().enumerate() {
+            labels[i] = label as u32;
+        }
+        for pixel in owner.iter_mut() {
+            if *pixel != u32::MAX {
+                *pixel = labels[redirect[*pixel as usize]];
             }
-        })
-        .collect())
+        }
+        for i in ids {
+            nodes[i].smallest = labels[i] as usize;
+            for c in &mut nodes[i].children {
+                *c = labels[*c] as usize;
+            }
+        }
+    }
+    Ok(nodes)
 }
 
-#[pymodule]
-fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(grow, m)?)?;
-    Ok(())
+// K-way merge sorted runs without concatenating the active pixels in memory.
+#[derive(PartialEq)]
+struct Entry(f64, usize, usize, usize);
+impl Eq for Entry {}
+impl Ord for Entry {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.0
+            .partial_cmp(&other.0)
+            .unwrap_or(Ordering::Equal)
+            .then(self.1.cmp(&other.1))
+            .then(self.2.cmp(&other.2))
+            .then(self.3.cmp(&other.3))
+    }
+}
+impl PartialOrd for Entry {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+#[pyfunction]
+fn compact(
+    values: Vec<PyReadonlyArray1<f64>>,
+    orders: Vec<PyReadonlyArray1<i64>>,
+    mut owner: PyReadwriteArray1<u32>,
+    shape: Vec<usize>,
+    periodic: Vec<bool>,
+    min_npix: usize,
+    delta: f64,
+    single: bool,
+) -> PyResult<Vec<(usize, usize, f64, f64, Vec<usize>)>> {
+    let out = owner.as_slice_mut()?;
+    if !(2..=3).contains(&shape.len())
+        || shape.contains(&0)
+        || shape.iter().try_fold(1usize, |a, b| a.checked_mul(*b)) != Some(out.len())
+        || periodic.len() != shape.len()
+        || orders.len() != values.len()
+    {
+        return Err(PyValueError::new_err("invalid compact tree layout"));
+    }
+    let mut runs = Vec::new();
+    let mut heap = BinaryHeap::new();
+    for (i, (x, p)) in values.iter().zip(&orders).enumerate() {
+        let (x, p) = (x.as_slice()?, p.as_slice()?);
+        if x.len() != p.len() {
+            return Err(PyValueError::new_err("invalid sample run"));
+        }
+        runs.push((x, p));
+        if !x.is_empty() {
+            heap.push(Entry(x[0], p[0] as usize, i, 0));
+        }
+    }
+    out.fill(u32::MAX);
+    let samples = std::iter::from_fn(|| {
+        let Entry(level, p, i, j) = heap.pop()?;
+        let (x, indices) = runs[i];
+        if j + 1 < x.len() {
+            heap.push(Entry(x[j + 1], indices[j + 1] as usize, i, j + 1));
+        }
+        Some((p, level))
+    });
+    let nodes = process(
+        &shape, &periodic, min_npix, delta, single, out, samples, false,
+    )?;
+    Ok(nodes
+        .into_iter()
+        .filter(|n| n.count > 0)
+        .map(|n| (n.smallest, n.first, n.low, n.peak, n.children))
+        .collect())
 }
