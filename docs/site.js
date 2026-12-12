@@ -43,21 +43,16 @@ cases.forEach(([name],i)=>{
 
 show(10);
 
-const platforms = [
-  ['Linux x86-64', 'manylinux2014_x86_64.manylinux_2_17_x86_64'],
-  ['macOS · Apple Silicon', 'macosx_11_0_arm64'],
-  ['macOS · Intel', 'macosx_10_12_x86_64'],
-  ['Windows x64', 'win_amd64']
-];
-platforms.forEach(([label,tag], i)=>{
+const shells = ['Linux / macOS', 'Windows PowerShell'];
+shells.forEach((label, i)=>{
   const button=document.createElement('button');
   button.textContent=label;
   button.onclick=()=>{
     for (const b of el('platforms').children) b.setAttribute('aria-pressed',b===button);
-    const activate=i===3?'.venv\\Scripts\\Activate.ps1':'. .venv/bin/activate';
+    const activate=i===1?'.venv\\Scripts\\Activate.ps1':'. .venv/bin/activate';
     el('install').textContent=`python -m venv .venv
 ${activate}
-python -m pip install https://github.com/yonidavidson/astro-tree-rs/releases/download/v0.3.0/astro_tree_rs-0.3.0-cp310-abi3-${tag}.whl
+python -m pip install astro-tree-rs
 astro-tree --help`;
   };
   el('platforms').append(button);

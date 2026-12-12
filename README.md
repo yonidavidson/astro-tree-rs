@@ -6,10 +6,20 @@ and serialization. [Watch the film and compare timings](https://yonidavidson.git
 
 ## Install 0.3.0
 
-Use a fresh virtual environment with standard CPython 3.12.
-[Download the wheel matching your machine](https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.3.0)
-and use its local filename in the last install command. No Rust compiler is
-needed for prebuilt wheels. The filename contains the platform identifier.
+Install from [PyPI](https://pypi.org/project/astro-tree-rs/) in a fresh
+Python 3.12 environment. Pip selects the wheel for your platform.
+You don't need a Rust compiler.
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+# On Windows PowerShell use .venv\Scripts\Activate.ps1 instead
+python -m pip install astro-tree-rs
+astro-tree --help
+```
+
+For reproducibility, pin `astro-tree-rs==0.3.0`. You can also
+[download the release wheels and checksums](https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.3.0).
 
 | System | Wheel platform |
 |---|---|
@@ -17,14 +27,6 @@ needed for prebuilt wheels. The filename contains the platform identifier.
 | Windows x86-64 | win_amd64 |
 | macOS on Apple Silicon | macosx arm64 |
 | macOS on Intel | macosx x86_64 |
-
-```sh
-python -m venv .venv
-. .venv/bin/activate
-# On Windows PowerShell use .venv\Scripts\Activate.ps1 instead
-python -m pip install path/to/downloaded.whl
-astro-tree --help
-```
 
 [Try the notebook](examples/first-tree.ipynb) for an offline example with
 peak identification, plotting, validation and a FITS round trip.
