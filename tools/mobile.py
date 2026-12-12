@@ -30,6 +30,20 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(Path(_
         print(width, page.evaluate('[document.body.scrollWidth,...Array.from(document.querySelectorAll("pre"),e=>e.scrollWidth)]'))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert page.evaluate('[...document.querySelectorAll("pre")].every(x=>x.scrollWidth <= x.clientWidth+1)')
+        page.wait_for_function("document.getElementById('peak-count').textContent==='73'")
+        assert "649 m/s" in page.inner_text("#measures")
+        page.locator("#group").click()
+        assert "65 peaks in this connected tree" in page.inner_text("#measures")
+        page.locator("#sky-map").click(position={"x":35,"y":55})
+        assert page.input_value("#region") != "260968"
+        page.locator("#cutoff").fill("1.6")
+        assert page.inner_text("#peak-count")=="47"
+        page.locator("#extent").fill("40")
+        assert page.inner_text("#peak-count")!="47"
+        page.locator("#reset-cloud").click()
+        assert "649 m/s" in page.inner_text("#measures")
+        if width in (360,1440):
+            page.locator("#explore").screenshot(path=f"/tmp/sky9-{width}.png")
         page.locator("#watch").click()
         page.wait_for_function("document.querySelector('video').currentTime > 0.1")
         assert page.evaluate("!document.querySelector('video').muted && document.querySelector('video').controls")

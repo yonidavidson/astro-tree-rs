@@ -52,6 +52,8 @@ def _fits(tree, path):
     primary = fits.PrimaryHDU(header=tree.wcs.to_header() if tree.wcs is not None else None)
     for key, name in zip(("MIN_VAL", "MIN_DELT", "MIN_NPIX"), ("min_value", "min_delta", "min_npix")):
         primary.header[key] = tree.params[name]
+    if tree.is_snr:
+        primary.header["ATRS_SNR"] = True
     primary.header["EXTEND"] = True
     writer = _native.FitsWriter(path)
     writer.header(primary.header.tostring().encode("ascii"), 0)
@@ -94,6 +96,8 @@ def save(tree, path, *, workers=1, compression="gzip"):
             with h5py.File(tmp, "x") as f:
                 f.attrs["n_dim"] = tree.data.ndim
                 f.attrs.update(tree.params)
+                if tree.is_snr:
+                    f.attrs["ATRS_SNR"] = True
                 f.create_dataset("newick", data=tree.to_newick())
                 if tree.wcs is not None:
                     f.create_dataset("wcs_header", data=tree.wcs.to_header_string())
@@ -153,6 +157,7 @@ def load(path):
             data, labels = f["data"].data, f["index_map"].data
             text = np.asarray(f["newick"].data, np.uint8).tobytes().decode("ascii")
             h = f[0].header
+            is_snr = bool(h.get("ATRS_SNR", False))
             params = dict(min_value=h["MIN_VAL"], min_npix=h["MIN_NPIX"], min_delta=h["MIN_DELT"])
             wcs = WCS(h) if "WCSAXES" in h else None
     else:
@@ -161,10 +166,11 @@ def load(path):
             data, labels = f["data"][:], f["index_map"][:]
             text = f["newick"].asstr()[()]
             params = {k: f.attrs[k] for k in ("min_value", "min_npix", "min_delta")}
+            is_snr = bool(f.attrs.get("ATRS_SNR", False))
             wcs = WCS(f["wcs_header"][()]) if "wcs_header" in f else None
     children, heights, roots = _parse(text)
     if (labels.shape != data.shape or data.ndim not in (2, 3) or labels.dtype.kind != "i"
             or not data.size or labels.min() < -1 or labels.max() >= len(children)
             or not np.all(np.bincount(labels[labels >= 0], minlength=len(children)))):
         raise ValueError("inconsistent tree labels")
-    return Tree(data, labels.astype(np.int32, copy=False), children, heights, roots, params, wcs)
+    return Tree(data, labels.astype(np.int32, copy=False), children, heights, roots, params, wcs, is_snr=is_snr)

@@ -136,7 +136,9 @@ pub(super) fn grow(
         return Ok(None);
     }
     let mut rows_out = Vec::new();
-    super::parallel_pixels(out, workers, |a| a.fill(u32::MAX));
+    // Accumulate only foreground IDs. Never dirty the entire mapped
+    // output for initialization or revisit it for global renumbering.
+    let mut selected = vec![u32::MAX; p.len()];
     for batch in stripes.chunks(workers.min(8)) {
         let results = std::thread::scope(|scope| -> PyResult<Vec<_>> {
             let mut jobs = vec![];
@@ -188,10 +190,14 @@ pub(super) fn grow(
             }
             // Read in spatial order to keep the output file sequential.
             let lo = p.partition_point(|&x| (x as usize) < s.start);
-            for &x in p[lo..].iter().take_while(|&&x| (x as usize) < s.end) {
+            for (i, &x) in p[lo..]
+                .iter()
+                .take_while(|&&x| (x as usize) < s.end)
+                .enumerate()
+            {
                 let label = owner[x as usize - s.start];
                 if label != u32::MAX {
-                    out[x as usize] = label + base as u32;
+                    selected[lo + i] = label + base as u32;
                 }
             }
         }
@@ -200,8 +206,7 @@ pub(super) fn grow(
     // first-pixel rank, retaining child-first row order for catalog reduction.
     let mut rank = vec![usize::MAX; rows_out.len()];
     let mut next = 0;
-    for &x in p {
-        let id = &mut out[x as usize];
+    for id in &mut selected {
         if *id != u32::MAX {
             let r = &mut rank[*id as usize];
             if *r == usize::MAX {
@@ -211,6 +216,14 @@ pub(super) fn grow(
             *id = *r as u32;
         }
     }
+    let mut start = 0;
+    for (&x, label) in p.iter().zip(selected) {
+        let x = x as usize;
+        out[start..x].fill(u32::MAX);
+        out[x] = label;
+        start = x + 1;
+    }
+    out[start..].fill(u32::MAX);
     for (i, _, _, _, children) in &mut rows_out {
         *i = rank[*i];
         for child in children {

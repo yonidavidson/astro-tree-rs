@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>astro-tree-rs · Astronomical dendrograms in Rust</title>
 <meta name="description" content="Follow intensity peaks into a dendrogram and compare Rust and Python runtimes on three observations and six regression cases.">
-<link rel="stylesheet" href="style.css?v=cinema">
+<link rel="stylesheet" href="style.css?v=cloud9">
 </head>
 <body id="top">
 <header><a class="brand" href="#top"><svg width="33" height="33" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 31V22H5V10M17 22H26V15H18V5M26 15H31V9"/><g fill="#ffa965" stroke="none"><circle cx="5" cy="8" r="3"/><circle cx="18" cy="4" r="3"/><circle cx="31" cy="7" r="3"/></g></svg>astro-tree-rs</a>
@@ -17,7 +17,7 @@
 <small>ASTRONOMY &nbsp; / &nbsp; RUST + PYTHON</small>
 <h1>From peaks<br>to <em>branches.</em></h1>
 <p>Find clumps of gas in telescope data. See how they connect and measure how fast they move.</p>
-<div class="actions"><a href="structure.mp4?v=film08" id="watch" aria-haspopup="dialog"><span aria-hidden="true"></span>Watch film <time datetime="PT1M12S">1:12</time></a><a href="#start">Get started ↓</a></div>
+<div class="actions"><a href="structure.mp4?v=film08" id="watch" aria-haspopup="dialog"><span aria-hidden="true"></span>Watch film <time datetime="PT1M12S">1:12</time></a><a href="#explore">Explore cloud ↓</a></div>
 </div>
 <div class="sky-label">L1448 &nbsp; / &nbsp; ¹³CO</div>
 </section>
@@ -27,8 +27,35 @@
 <track kind="captions" label="English" srclang="en" src="structure.vtt?v=motion08">
 </video>
 </dialog>
+<section id="explore" aria-labelledby="lab-title">
+<small>01 &nbsp; / &nbsp; INTERACTIVE MAP</small>
+<h2 id="lab-title">Explore <em>L1448.</em></h2>
+<div class="lab">
+<div>
+<div class="plate"><canvas id="sky-map" width="630" height="630" role="img" aria-label="Maximum radio intensity over velocity channels. Choose a peak from the list to inspect it."></canvas></div>
+<button id="group" disabled type="button" aria-pressed="false">Show connected gas</button>
+<div class="scale"><span>Faint</span><i></i><span>Bright</span></div>
+</div>
+<div class="controls">
+<p>How many clumps make up this cloud? Raise the brightness cutoff to hide faint gas. Lower it to see where peaks join.</p>
+<div class="readout"><b id="peak-count">…</b> peaks <span id="timing" role="status">Loading Rust…</span></div>
+<label for="cutoff">Brightness cutoff <output id="cut-val" for="cutoff">1.00</output></label>
+<input id="cutoff" type="range" min="1" max="1.8" step=".05" value="1" disabled>
+<label for="extent">Minimum size <output id="size-val" for="extent">20 voxels</output></label>
+<input id="extent" type="range" min="5" max="80" step="5" value="20" disabled>
+<label for="region">Tap a peak or choose one</label>
+<select id="region" disabled></select>
+<div id="measures" aria-live="polite"></div>
+<button type="button" id="reset-cloud" disabled>Reset to film example</button>
+</div>
+</div>
+<details><summary>How to read the map</summary>
+<p>The image shows the strongest ¹³CO signal at each sky position. Each ring marks a local peak in the three-dimensional tree. The gold area traces the selected leaf. Select “Show connected gas” to highlight the full tree containing that peak. As you lower the cutoff, separate trees can merge. A dashed line connects it to another leaf on the same immediate branch when one exists. Two peaks can overlap on the sky yet differ in velocity.</p>
+<p>Brightness uses the original file’s intensity scale. Velocity is the intensity-weighted mean along the line of sight. One voxel is one sky pixel in one velocity channel. The minimum contrast is 0.3. Rust builds the tree locally in WebAssembly, with ties ordered by descending flat index. The timer excludes downloading and drawing. Thresholds are illustrative.</p>
+<a href="https://github.com/astropy/astropy-data/tree/gh-pages/l1448">Observation source ↗</a></details>
+</section>
 <section id="bench">
-<div class="line"><small>01 &nbsp; / &nbsp; PERFORMANCE</small>
+<div class="line"><small>02 &nbsp; / &nbsp; PERFORMANCE</small>
 <select id="case-picker" aria-label="Benchmark case"></select></div>
 <h2>How much faster?</h2>
 <div class="chart" aria-live="polite"><div><strong id="speed"></strong><div id="note"></div></div><div class="bars">
@@ -41,7 +68,7 @@
 <p>Other cases measure construction only. Hubble XDF is a single run. The two worker comparisons use v0.6. GOODS-N compares four-worker construction in memory with v0.7 and v0.8. Performance varies with hardware, thresholds and data density.</p>
 <a href="https://github.com/yonidavidson/astro-tree-rs/tree/main/validation">See the data and methods ↗</a></details>
 </section>
-<section id="start"><small>02 &nbsp; / &nbsp; QUICKSTART</small>
+<section id="start"><small>03 &nbsp; / &nbsp; QUICKSTART</small>
 <h2>Build your first tree</h2>
 <p>Start with Python 3.12 on Linux, macOS or Windows.</p>
 <div class="cases" id="platforms" role="group" aria-label="Installation shell"></div>
@@ -67,4 +94,5 @@ print(len(tree))  # 37 structures</code></pre>
 </main>
 <footer><a href="#top">astro-tree-rs ↑</a><a href="structure.mp4?v=film08" download>Download film · MP4 ↓</a></footer>
 <script src="site.js?v=motion08"></script>
+<script type="module" src="cloud.js?v=09"></script>
 </body></html>

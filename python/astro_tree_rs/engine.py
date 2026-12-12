@@ -20,6 +20,7 @@ class Tree:
     params: dict
     wcs: object = None
     growth_partitions: int | None = None
+    is_snr: bool = False
 
     def __len__(self):
         return len(self.children)
@@ -189,7 +190,7 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
             perm = np.argsort(x)
         return _native.indexed(x, p, perm.astype(np.int64, copy=False),
                                labels.view(np.uint32), data.shape, periodic, min_npix,
-                               min_delta, workers)
+                               min_delta, workers, disk)
     if disk:
         path = Path(scratch) / "labels.i32"
         with path.open("xb+") as stream:

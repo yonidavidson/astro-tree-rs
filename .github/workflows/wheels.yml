@@ -26,13 +26,16 @@ jobs:
           python -m pip install wheelhouse/*.whl pytest scipy
           python -m pip check
           astro-tree --help
-      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py test_growth.py test_parallel.py test_mosaic.py
+      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py test_growth.py test_parallel.py test_mosaic.py test_observations.py
       - run: python tools/test_upstream.py
       - if: matrix.os == 'ubuntu-22.04'
         run: |
           python tools/performance.py
+          node tools/check_browser.mjs
+          python -m pip install "spectral-cube>=0.6.5"
+          python -m pytest -q test_observations.py
           python -m venv "$RUNNER_TEMP/baseline"
-          "$RUNNER_TEMP/baseline/bin/python" -m pip install astro-tree-rs==0.7.0
+          "$RUNNER_TEMP/baseline/bin/python" -m pip install astro-tree-rs==0.8.0
           python tools/trends.py "$RUNNER_TEMP/baseline/bin/python" performance.json
           python tools/regression.py "$RUNNER_TEMP/baseline/bin/python"
           python -m pip install "dask[distributed]" pyopencl pocl-binary-distribution
@@ -65,7 +68,7 @@ jobs:
           name: wheels-ubuntu-22.04
           path: wheelhouse
       - run: python -m pip install wheelhouse/*.whl pytest scipy
-      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py test_growth.py test_parallel.py test_mosaic.py
+      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py test_growth.py test_parallel.py test_mosaic.py test_observations.py
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'

@@ -62,6 +62,7 @@ pub fn indexed(
     min_npix: usize,
     delta: f64,
     workers: usize,
+    disk: bool,
 ) -> PyResult<(Vec<Row>, usize)> {
     let p = positions.as_slice()?;
     let order = permutation.as_slice()?;
@@ -88,7 +89,7 @@ pub fn indexed(
                 return Err(PyValueError::new_err("sample count mismatch"));
             }
             if n == 1 {
-                if workers > 1
+                if (workers > 1 || disk)
                     && shape.len() == 2
                     && !periodic.iter().any(|&x| x)
                     && p.len() >= 65536

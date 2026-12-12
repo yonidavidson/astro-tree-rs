@@ -1,0 +1,3 @@
+{"version": "0.9.0", "mode": "parallel", "shape": [20480, 20480], "seconds": 16.653549832990393, "peak_KiB": 4183768, "structures": 64301, "leaves": 54604, "partitions": 37, "sha256": "dad0dc34d69ff734994a9979c82297a10641a9374b0317cf667ca700b756cfcb"}
+{"version": "0.9.0", "mode": "numpy", "shape": [20480, 20480], "seconds": 19.81366646999959, "peak_KiB": 4067740, "structures": 64301, "leaves": 54604, "partitions": 37, "sha256": "dad0dc34d69ff734994a9979c82297a10641a9374b0317cf667ca700b756cfcb"}
+{"version": "0.9.0", "mode": "parallel", "shape": [20480, 20480], "seconds": 16.397688772995025, "peak_KiB": 4176104, "structures": 64301, "leaves": 54604, "partitions": 37, "sha256": "dad0dc34d69ff734994a9979c82297a10641a9374b0317cf667ca700b756cfcb"}

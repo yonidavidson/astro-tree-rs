@@ -46,7 +46,7 @@ local wheel with the same engine and a `+standalone` version suffix.
 ```sh
 python -m pip install "maturin>=1.7,<2"
 python tools/standalone.py
-python -m pip install --find-links target/standalone "astro-tree-rs==0.8.0+standalone"
+python -m pip install --find-links target/standalone "astro-tree-rs==0.9.0+standalone"
 ```
 
 Use the compact API or floating-point CLI below. The compatibility API,
@@ -77,6 +77,61 @@ grow independent slabs concurrently. Each slab follows the original
 global intensity permutation, preserving tie order.
 Astropy and h5py handle metadata and reading. Rust writes FITS image
 blocks and prepares shuffled, compressed HDF5 chunks. Loading is eager.
+
+## Noise and measurement errors
+
+A fixed brightness threshold can select more false peaks in noisy regions.
+For a local threshold, provide independently estimated noise in the same units
+as the signal. The RMS can be a scalar, a sky map shared by all channels or
+an array broadcastable to the observation. Values must be finite and positive.
+Use plain numeric arrays and put NaN in the signal at excluded locations.
+
+```python
+import numpy as np
+from astro_tree_rs import build_snr, uncertainty_catalog
+
+image = np.array([[6., 0., 6.], [7., 0., 8.]])
+rms = np.array([1., 1., 3.])
+tree = build_snr(image, rms, min_snr=4, min_delta=0, min_npix=2)
+measurements = uncertainty_catalog(tree, rms, data=image)
+print(measurements["intensity_sum", "intensity_sum_err"])
+# The left source sums to 13 with standard deviation sqrt(2).
+```
+
+The entire hierarchy, including contrasts and merge levels, uses signal
+divided by RMS. The tree stores this dimensionless array. Keep the original
+intensities and pass them as `data=` for measurement. The SNR flag survives
+compact FITS and HDF5 round trips. For a normal intensity tree from `build`,
+`uncertainty_catalog(tree, rms)` uses the input data directly.
+
+For a fixed subtree with summed intensity S, independent errors σᵢ and
+intensity-weighted coordinate c, the sum variance is Σ σᵢ². The first-order
+centroid variance is Σ σᵢ² (xᵢ − c)² / S². Columns ending in `_err` give
+one standard deviation. Coordinates use pixels and channels without wrapping.
+Zero-sum centroids are undefined. Near-zero sums can make linear propagation
+unreliable. This model excludes uncertainty in membership, calibration,
+background fitting and correlated noise. Beam smoothing and resampling
+often correlate pixels. Use a covariance model or independent simulated
+noise realizations for those cases. A pixel sum is not a calibrated flux.
+
+### SpectralCube input
+
+Install `python -m pip install "astro-tree-rs[cube]"`. This example assumes
+kelvin brightness. Use compatible units for your cube.
+
+```python
+from spectral_cube import SpectralCube
+from astropy import units as u
+from astro_tree_rs import build_cube
+
+cube = SpectralCube.read("observation.fits")
+tree = build_cube(cube, 1*u.K, min_delta=300*u.mK, min_npix=20)
+```
+
+The adapter converts quantity thresholds to the cube unit, masks excluded
+samples with NaN and passes through WCS in spectral, row, column array
+order. The tree stores numeric brightness. Retain the original cube unit
+when interpreting a catalog. This adapter materializes the cube in memory.
 
 ## Physical catalogs
 
@@ -230,7 +285,9 @@ For sparse 2D images with at least 65,536 selected samples, at most
 into narrow horizontal regions. It follows connected pixels across
 each boundary and keeps crossing sources together. A wide source can
 force a wider region or serial fallback. The number of regions can
-exceed the number of workers. All workers retain global NumPy tie
+exceed the number of workers. For eligible disk-backed images this path
+also works with one worker. It uses an additional four-byte label per
+selected sample to write the final dense map in one sequential pass. All workers retain global NumPy tie
 order. The returned IDs follow global pixel order.
 
 For other layouts the engine seeks up to eight independent slabs on the first axis, with

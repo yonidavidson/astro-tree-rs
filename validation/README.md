@@ -6,6 +6,57 @@ cube and Herschel 350 µm map are public tutorial products hosted by
 These are individual fields. No full-sky survey was processed. No input
 observations are redistributed here.
 
+## Version 0.9
+
+### Full-image differential checks
+
+[Recorded comparisons](fields09.jsonl) used the complete science images
+from [ALMA DSHARP](https://almascience.nrao.edu/almadata/lp/DSHARP/)
+and [PHANGS-JWST](https://archive.stsci.edu/hlsp/phangs-jwst). The script
+verifies input SHA-256 values, structure IDs, ordered children, roots,
+heights, label arrays and Newick against astrodendro 0.3.1. Each subtree
+centroid was compared to an independent NumPy average over upstream pixel
+coordinates within 1e-7 pixels. No axis wrapping was used.
+
+| Field | Pixels | Selected | Structures | Leaves |
+| --- | ---: | ---: | ---: | ---: |
+| ALMA HD 163296 continuum | 3000 × 3000 | 147,334 | 47 | 25 |
+| JWST MIRI NGC 628 F1000W | 2600 × 1891 | 56,619 | 592 | 434 |
+
+These settings exercise the software. The resulting peaks need independent
+scientific interpretation. Cite the original data releases and follow
+their acknowledgement instructions when using either observation.
+
+```sh
+curl -fL https://almascience.nrao.edu/almadata/lp/DSHARP/images/HD163296_continuum.fits -o /tmp/alma9.fits
+curl -fL https://archive.stsci.edu/hlsps/phangs-jwst/v1p1/ngc0628/hlsp_phangs-jwst_jwst_miri_ngc0628_f1000w_v1p1_img.fits -o /tmp/jwst9.fits
+python tools/fields.py /tmp
+```
+
+### Concurrent scratch writes
+
+[GOODS-N disk records](scratch09.jsonl) contain one four-worker run
+(16.65 s), followed by simultaneous one-worker (19.81 s) and four-worker
+(16.40 s) processes using separate scratch directories and NumPy ordering.
+All three returned the same 64,301 structures, 54,604 leaves and combined
+label and hierarchy hash as the earlier RAM results. These single trials
+test completion under concurrent I/O. They do not establish a speed ratio.
+Use the GOODS-N file linked below, Linux, Python 3.12 and NumPy 2.3.5.
+
+```sh
+export OPENBLAS_NUM_THREADS=1
+python tools/goods.py goodsn.fits parallel
+python tools/goods.py goodsn.fits numpy & first=$!
+python tools/goods.py goodsn.fits parallel & second=$!
+wait "$first" && wait "$second"
+```
+
+### Browser example
+
+The [interactive map](https://yonidavidson.github.io/astro-tree-rs/#explore)
+uses the same Rust growth implementation as the wheels. See the
+[build notes](../web/README.md) for data provenance and tie handling.
+
 ## Version 0.8
 
 ### Does parallel growth work on a survey mosaic?
