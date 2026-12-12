@@ -1,0 +1,52 @@
+schema_version: 1
+context:
+  version: "0.8.0"
+package:
+  name: astro-tree-rs
+  version: ${{ version }}
+source:
+  path: ../../..
+build:
+  number: 0
+  skip: python < 3.10
+  python:
+    entry_points:
+      - astro-tree = astro_tree_rs.cli:main
+  script:
+    - cargo-bundle-licenses --format yaml --output THIRDPARTY.yml
+    - ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+requirements:
+  build:
+    - ${{ compiler("rust") }}
+    - ${{ compiler("c") }}
+    - ${{ stdlib("c") }}
+    - cargo-bundle-licenses
+  host:
+    - python
+    - pip
+    - maturin >=1.7,<2
+  run:
+    - python
+    - numpy >=2.0,<2.4
+    - astropy >=5
+    - h5py >=3
+    - astrodendro ==0.3.1
+tests:
+  - python:
+      imports:
+        - astro_tree_rs
+        - astro_tree_rs._native
+  - script:
+      - astro-tree --help
+      - python -c "import numpy as np, astro_tree_rs as a; assert len(a.build(np.eye(3), 0)) == 3"
+about:
+  homepage: https://yonidavidson.github.io/astro-tree-rs/
+  repository: https://github.com/yonidavidson/astro-tree-rs
+  license: MIT
+  license_file:
+    - LICENSE
+    - THIRDPARTY.yml
+  summary: Rust acceleration for astronomical dendrograms in Python
+extra:
+  recipe-maintainers:
+    - yonidavidson

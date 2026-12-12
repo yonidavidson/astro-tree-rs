@@ -5,16 +5,38 @@ import numpy as np
 
 def _block(data, labels, offset, shape, count):
     from . import _native
-    return _native.moments(np.ascontiguousarray(data, dtype=np.float64),
-                           np.ascontiguousarray(labels, dtype=np.int32),
-                           offset, shape, count, 1)
+    # Local IDs keep partial tables proportional to the labels present.
+    y = np.ascontiguousarray(labels, dtype=np.int32)
+    if y.min() < -1 or y.max() >= count:
+        raise ValueError("invalid block labels")
+    ids, local = np.unique(y, return_inverse=True)
+    background = int(ids[0] == -1)
+    ids = ids[background:]
+    local = local.astype(np.int32, copy=False) - background
+    rows = _native.moments(np.ascontiguousarray(data, dtype=np.float64),
+                           local, offset, shape, len(ids), 1)
+    return ids, rows
 
 
 def _pair(left, right):
     from . import _native
-    result = left.copy()
-    _native.merge_rows(result, right)
-    return result
+    a, x = left
+    b, y = right
+    if np.array_equal(a, b):
+        rows = x.copy()
+        _native.merge_rows(rows, y)
+        return a, rows
+    ids = np.union1d(a, b)
+    rows = np.zeros((len(ids), x.shape[1]), dtype=x.dtype)
+    rows[np.searchsorted(ids, a)] = x
+    # Limit temporary copies during the last (largest) reductions.
+    for start in range(0, len(b), 8192):
+        sl = slice(start, start+8192)
+        index = np.searchsorted(ids, b[sl])
+        part = rows[index]
+        _native.merge_rows(part, y[sl])
+        rows[index] = part
+    return ids, rows
 
 
 def distributed_catalog(tree, client, *, block_pixels=2097152, wrap=True):
@@ -50,7 +72,10 @@ def distributed_catalog(tree, client, *, block_pixels=2097152, wrap=True):
     result = nodes[0]
     for part in nodes[1:]:
         result = client.submit(_pair, result, part, pure=False)
-    return _finish(result.result().copy(), tree.children, len(shape), wrap)
+    ids, rows = result.result()
+    if not np.array_equal(ids, np.arange(len(tree))):
+        raise ValueError("incomplete tree labels")
+    return _finish(rows.copy(), tree.children, len(shape), wrap)
 
 
 _KERNEL = """

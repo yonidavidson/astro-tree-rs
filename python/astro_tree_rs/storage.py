@@ -57,12 +57,20 @@ def _fits(tree, path):
     writer.header(primary.header.tostring().encode("ascii"), 0)
     for name, a in [("data", tree.data), ("index_map", tree.index_map),
                     ("newick", np.frombuffer(tree.to_newick().encode("ascii"), dtype="u1"))]:
-        header = fits.ImageHDU(a, name=name).header.tostring().encode("ascii")
+        h = fits.ImageHDU(a, name=name).header
+        header = h.tostring().encode("ascii")
         writer.header(header, a.nbytes)
         swap = a.itemsize if a.dtype.str.startswith("<") else 1
         step = max(1, 1048576//a[0].size)
         for i in range(0, len(a), step):
-            writer.write(a[i:i+step].tobytes(), swap)
+            part = a[i:i+step]
+            if "BZERO" in h:
+                # FITS unsigned 16/32 and signed 8 use biased storage.
+                biased = np.bitwise_xor(part.view(f"{a.dtype.str[0]}u{a.itemsize}"),
+                                        1 << (8*a.itemsize-1))
+                writer.write(biased.astype(f">u{a.itemsize}", copy=False).tobytes(), 1)
+            else:
+                writer.write(part.tobytes(), swap)
     writer.finish()
 
 
@@ -75,8 +83,8 @@ def save(tree, path, *, workers=1, compression="gzip"):
         raise ValueError("use gzip or none and 1..64 workers")
     if not len(tree):
         raise ValueError("cannot serialize an empty tree")
-    if tree.data.dtype.kind != "f" or tree.data.itemsize not in (4, 8):
-        raise TypeError("expected float32 or float64 data")
+    if tree.data.dtype.str[1:] not in ('f4','f8','i1','u1','i2','u2','i4','u4'):
+        raise TypeError("unsupported tree dtype")
     with TemporaryDirectory(dir=path.parent) as tmpdir:
         tmp = Path(tmpdir)/"tree"
         if path.suffix.lower() == ".fits":

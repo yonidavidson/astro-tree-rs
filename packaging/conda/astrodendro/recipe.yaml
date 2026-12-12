@@ -1,0 +1,40 @@
+schema_version: 1
+context:
+  version: "0.3.1"
+  python_min: "3.10"
+package:
+  name: astrodendro
+  version: ${{ version }}
+source:
+  url: https://pypi.org/packages/source/a/astrodendro/astrodendro-${{ version }}.tar.gz
+  sha256: 115451c6b66fcfed510994f248404f0ce3283e890a7df3d0c89e035c70165b5d
+build:
+  number: 0
+  noarch: python
+  script: ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+requirements:
+  host:
+    - python ${{ python_min }}.*
+    - setuptools >=61.2
+    - setuptools-scm
+    - pip
+  run:
+    - python >=${{ python_min }}
+    - astropy >=5
+    - h5py >=3
+    - matplotlib-base >=3.3
+    - numpy >=1.20
+tests:
+  - python:
+      imports:
+        - astrodendro
+      python_version: ${{ python_min }}.*
+about:
+  homepage: https://dendrograms.org
+  repository: https://github.com/dendrograms/astrodendro
+  license: MIT
+  license_file: LICENSE
+  summary: Compute astronomical dendrograms in Python
+extra:
+  recipe-maintainers:
+    - yonidavidson

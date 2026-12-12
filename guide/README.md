@@ -46,15 +46,15 @@ local wheel with the same engine and a `+standalone` version suffix.
 ```sh
 python -m pip install "maturin>=1.7,<2"
 python tools/standalone.py
-python -m pip install --find-links target/standalone "astro-tree-rs==0.7.0+standalone"
+python -m pip install --find-links target/standalone "astro-tree-rs==0.8.0+standalone"
 ```
 
 Use the compact API or floating-point CLI below. The compatibility API,
-integer CLI, notebook and `--verify` require the standard installation.
+64-bit integer CLI, bundled example notebook and `--verify` require the standard installation.
 
 ## Compact trees and catalogs
 
-For floating-point images and cubes, use this API to compute, measure, save
+For floating-point and 8/16/32-bit integer images and cubes, use this API to compute, measure, save
 and load trees without importing astrodendro. The wheel still installs
 astrodendro for existing scripts, plotting and reference checks.
 
@@ -145,11 +145,11 @@ print(tree.leaves[0].get_peak())
 * Use `backend="rust"` to require acceleration or `backend="python"` for the
   reference implementation. The default `"auto"` delegates unsupported calls
   to astrodendro. Importing this package does not patch astrodendro.
-* Rust supports nonempty 2D and 3D float32/64 NumPy arrays, standard
+* Rust supports nonempty 2D and 3D float32/64 and 8/16/32-bit signed or unsigned NumPy arrays, standard
   pruning, NaN backgrounds and face connectivity. For periodic boundaries,
   pass `neighbours=astro_tree_rs.periodic_neighbours([0, 1])` after importing
   the module. The axes follow NumPy order.
-* Custom callbacks, verbose progress, integer arrays, other dimensions and
+* Custom callbacks, verbose progress, 64-bit integer arrays, other dimensions and
   certain scalar parameter types use Python. The backend marker belongs to
   the computed object and is not serialized. Catalogs, I/O, pruning after
   construction and the viewer are supplied by astrodendro.
@@ -160,6 +160,16 @@ print(tree.leaves[0].get_peak())
   costs four bytes per voxel. Fewer than 2³²−1 pixels may be selected.
   For large mosaics, use the compact `build` API with scratch space. Distributed input arrays
   are unsupported by `compute`.
+
+## Integer images
+
+Use an explicit cutoff for integer inputs, especially unsigned images
+whose minimum is zero. Upstream default subtraction can wrap. Compact
+growth uses the original integer permutation and exact float64 differences
+for up to 32-bit inputs. Compatibility mode delegates signed ranges that
+can overflow the upstream pruning subtraction including at zero contrast.
+The CLI supports 64-bit integers via astrodendro. FITS images that require
+BSCALE/BZERO conversion may need to be opened without scratch mapping.
 
 ## Run on an observation
 
@@ -215,7 +225,15 @@ the number of structures. Use `--compression none` for raw HDF5.
 
 ### Parallel growth
 
-The engine seeks up to eight independent slabs on the first axis, with
+For sparse 2D images with at least 65,536 selected samples, at most
+25% foreground and no periodic axes, v0.8 can divide a large mosaic
+into narrow horizontal regions. It follows connected pixels across
+each boundary and keeps crossing sources together. A wide source can
+force a wider region or serial fallback. The number of regions can
+exceed the number of workers. All workers retain global NumPy tie
+order. The returned IDs follow global pixel order.
+
+For other layouts the engine seeks up to eight independent slabs on the first axis, with
 at least 32,768 selected pixels per worker on average. If two slabs touch,
 the first possible connection is the brightest boundary edge, measured by
 the lower of its two endpoint intensities. The engine can grow all pixels
@@ -235,7 +253,7 @@ the default order can be substantially faster.
 
 ## Optional analysis tools
 
-The following additions target 0.7. Install the source checkout with
+Install the source checkout with
 `python -m pip install ".[distributed,opencl]"` for both optional backends.
 
 * `as_astrodendro(tree)` rebuilds an upstream object from compact labels
@@ -245,7 +263,7 @@ The following additions target 0.7. Install the source checkout with
   `compute` for custom callbacks during construction.
 * `distributed_catalog(tree, client, block_pixels=2097152)` sends numeric
   blocks to a Dask distributed client. Each worker needs this wheel and
-  compatible NumPy versions. Reductions merge local moments in pairs
+  compatible NumPy versions. Only labels present in each block travel in partial tables. Reductions merge local moments in pairs
   before a final subtree reduction on the client. Block data travel over
   the network. This distributes catalog work on a completed tree.
 * `project(tree)` sums labeled voxel intensities along axis zero.

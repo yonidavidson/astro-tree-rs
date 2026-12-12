@@ -1,0 +1,207 @@
+{
+  "commit": null,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cases": [
+    {
+      "case": "slabs",
+      "workers": 1,
+      "ratio": 1.028716923997202,
+      "runs": [
+        {
+          "case": "slabs",
+          "version": "0.7.0",
+          "workers": 1,
+          "mode": "memory",
+          "seconds": 0.497065980998741,
+          "partitions": 1,
+          "structures": 4,
+          "sha256": "b84a27d1783165ba95e71f263ec09a819260750da3e24c73e982ec2d1785a62d"
+        },
+        {
+          "case": "slabs",
+          "version": "0.8.0",
+          "workers": 1,
+          "mode": "memory",
+          "seconds": 0.7142760689966963,
+          "partitions": 1,
+          "structures": 4,
+          "sha256": "b84a27d1783165ba95e71f263ec09a819260750da3e24c73e982ec2d1785a62d"
+        },
+        {
+          "case": "slabs",
+          "version": "0.8.0",
+          "workers": 1,
+          "mode": "memory",
+          "seconds": 0.5113401869966765,
+          "partitions": 1,
+          "structures": 4,
+          "sha256": "b84a27d1783165ba95e71f263ec09a819260750da3e24c73e982ec2d1785a62d"
+        },
+        {
+          "case": "slabs",
+          "version": "0.7.0",
+          "workers": 1,
+          "mode": "memory",
+          "seconds": 0.46775508599967,
+          "partitions": 1,
+          "structures": 4,
+          "sha256": "b84a27d1783165ba95e71f263ec09a819260750da3e24c73e982ec2d1785a62d"
+        },
+        {
+          "case": "slabs",
+          "version": "0.7.0",
+          "workers": 1,
+          "mode": "memory",
+          "seconds": 0.6706317989956005,
+          "partitions": 1,
+          "structures": 4,
+          "sha256": "b84a27d1783165ba95e71f263ec09a819260750da3e24c73e982ec2d1785a62d"
+        },
+        {
+          "case": "slabs",
+          "version": "0.8.0",
+          "workers": 1,
+          "mode": "memory",
+          "seconds": 0.43145777699828614,
+          "partitions": 1,
+          "structures": 4,
+          "sha256": "b84a27d1783165ba95e71f263ec09a819260750da3e24c73e982ec2d1785a62d"
+        }
+      ]
+    },
+    {
+      "case": "joined",
+      "workers": 4,
+      "ratio": 0.9508922024260285,
+      "runs": [
+        {
+          "case": "joined",
+          "version": "0.7.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.34573676800209796,
+          "partitions": 4,
+          "structures": 7,
+          "sha256": "5317332ea75d40fd9fb9d11bbe988aee69b6c3af5f46a17a1d545e8f32e9baf5"
+        },
+        {
+          "case": "joined",
+          "version": "0.8.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.2618837009940762,
+          "partitions": 4,
+          "structures": 7,
+          "sha256": "5317332ea75d40fd9fb9d11bbe988aee69b6c3af5f46a17a1d545e8f32e9baf5"
+        },
+        {
+          "case": "joined",
+          "version": "0.8.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.2751064199983375,
+          "partitions": 4,
+          "structures": 7,
+          "sha256": "5317332ea75d40fd9fb9d11bbe988aee69b6c3af5f46a17a1d545e8f32e9baf5"
+        },
+        {
+          "case": "joined",
+          "version": "0.7.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.2449285700058681,
+          "partitions": 4,
+          "structures": 7,
+          "sha256": "5317332ea75d40fd9fb9d11bbe988aee69b6c3af5f46a17a1d545e8f32e9baf5"
+        },
+        {
+          "case": "joined",
+          "version": "0.7.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.289313993001997,
+          "partitions": 4,
+          "structures": 7,
+          "sha256": "5317332ea75d40fd9fb9d11bbe988aee69b6c3af5f46a17a1d545e8f32e9baf5"
+        },
+        {
+          "case": "joined",
+          "version": "0.8.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.2811431390000507,
+          "partitions": 4,
+          "structures": 7,
+          "sha256": "5317332ea75d40fd9fb9d11bbe988aee69b6c3af5f46a17a1d545e8f32e9baf5"
+        }
+      ]
+    },
+    {
+      "case": "mosaic",
+      "workers": 4,
+      "ratio": 0.7163263473468757,
+      "runs": [
+        {
+          "case": "mosaic",
+          "version": "0.7.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.12788016799459,
+          "partitions": 1,
+          "structures": 33685,
+          "sha256": "45ac5f58d053fb9b2002142c2691278887747540639dc947fd736293f726f010"
+        },
+        {
+          "case": "mosaic",
+          "version": "0.8.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.08251567100523971,
+          "partitions": 4,
+          "structures": 33685,
+          "sha256": "45ac5f58d053fb9b2002142c2691278887747540639dc947fd736293f726f010"
+        },
+        {
+          "case": "mosaic",
+          "version": "0.8.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.09609104199626017,
+          "partitions": 4,
+          "structures": 33685,
+          "sha256": "45ac5f58d053fb9b2002142c2691278887747540639dc947fd736293f726f010"
+        },
+        {
+          "case": "mosaic",
+          "version": "0.7.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.13414422400092008,
+          "partitions": 1,
+          "structures": 33685,
+          "sha256": "45ac5f58d053fb9b2002142c2691278887747540639dc947fd736293f726f010"
+        },
+        {
+          "case": "mosaic",
+          "version": "0.7.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.22459353799786186,
+          "partitions": 1,
+          "structures": 33685,
+          "sha256": "45ac5f58d053fb9b2002142c2691278887747540639dc947fd736293f726f010"
+        },
+        {
+          "case": "mosaic",
+          "version": "0.8.0",
+          "workers": 4,
+          "mode": "memory",
+          "seconds": 0.2414873070010799,
+          "partitions": 4,
+          "structures": 33685,
+          "sha256": "45ac5f58d053fb9b2002142c2691278887747540639dc947fd736293f726f010"
+        }
+      ]
+    }
+  ]
+}

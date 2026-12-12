@@ -1,0 +1,12 @@
+{
+  "title": "astro-tree-rs: Astronomical dendrograms in Rust and Python",
+  "description": "Software for tracing nested emission structures in astronomical images and spectral cubes. The archive includes the Rust engine, Python bindings, validation records, interactive tutorials and a narrated visualization of radio observations. Please also credit astrodendro and the original observations when using them.",
+  "upload_type": "software",
+  "creators": [{"name": "Davidson, Yoni"}],
+  "license": "mit",
+  "keywords": ["astronomy", "dendrograms", "spectral cubes", "Rust", "Python"],
+  "related_identifiers": [
+    {"identifier": "https://github.com/dendrograms/astrodendro", "relation": "isDerivedFrom", "scheme": "url"},
+    {"identifier": "10.1051/0004-6361/201629178", "relation": "references", "scheme": "doi"}
+  ]
+}

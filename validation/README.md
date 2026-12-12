@@ -6,7 +6,73 @@ cube and Herschel 350 µm map are public tutorial products hosted by
 These are individual fields. No full-sky survey was processed. No input
 observations are redistributed here.
 
+## Version 0.8
+
+### Does parallel growth work on a survey mosaic?
+
+The [GOODS-N comparison](goods08.jsonl) uses the same 419,430,400-pixel
+image and thresholds described below. Each version ran three times in a
+fresh process with four workers requested, alternating the order by round.
+The source FITS file was memory mapped. Tree construction used RAM and
+NumPy ordering. These timings exclude input opening, verification and
+output. Peak resident set size includes mapped input pages.
+
+| Version | Regions | Median build | Median peak RSS |
+| --- | ---: | ---: | ---: |
+| 0.7.0 | 1 | 13.088 s | 4.94 GiB |
+| 0.8.0 | 37 | 10.167 s | 4.32 GiB |
+
+Median time fell 22% and peak RSS fell 13%. Every run matched the
+previous full-image hash for the labels and Newick tree, including 64,301
+structures and 54,604 leaves. This compares two versions of astro-tree-rs.
+The independent upstream comparison covers four cutouts as described below.
+
+Two concurrent scratch runs on an earlier development build stalled on
+storage and were stopped. There is no full-image scratch timing for 0.8.
+For a separate check on the final build, rows and columns 9000 to 12072
+(exclusive) yielded identical labels and Newick in serial RAM and four-worker
+scratch mode, with 1,360 structures.
+
+### Reproduce
+
+Use Linux with Python 3.12 and NumPy 2.3.5. Install 0.8 in the active
+environment and 0.7 in a second environment with the same NumPy version.
+Use the linked mosaic below. The comparison verifies both source and result hashes.
+
+```sh
+OPENBLAS_NUM_THREADS=1 python tools/goods.py goodsn.fits /path/to/v0.7.0/bin/python compare
+python tools/trends.py /path/to/v0.7.0/bin/python performance.json
+```
+
+The wheel workflow saves three alternating pairs per synthetic case to
+a versioned performance artifact and reports medians in the job summary.
+The [local run](trends08.json) showed 2.9% longer single-worker slab time,
+4.9% shorter joined time and 28.4% shorter sparse mosaic time. Small changes
+can reflect runner variation. The five-pair single-worker check separately
+flags regressions over 20%.
+
+The optional GPU validation uses `python tools/gpu_check.py` with the
+OpenCL extra installed. It requires a double-precision hardware GPU.
+CPU OpenCL tests verify the kernel only. No GPU speedup has been measured.
+
 ## Version 0.7
+
+### Full workflow on HI4PI
+
+The [benchmark used in the film](end_to_end07.jsonl) compares astrodendro
+0.3.1 with astro-tree-rs 0.7.0 on 10,125,000 voxels. The medians of three
+fresh processes each were 10.7438 s and 0.3622 s with four workers requested
+for Rust, a 29.66× ratio calculated before rounding. The timer includes
+reading FITS, construction, centroid calculation and compressed HDF5 output.
+After each run, all 431 structures, labels, input data and Newick matched.
+Centroids agreed within absolute tolerance 1e-8. The scratch and single-worker
+cases are included in the raw file. To rerun, install 0.7.0 in a separate
+environment and run this checkout's comparison driver with that Python.
+
+```sh
+OPENBLAS_NUM_THREADS=1 /path/to/v0.7.0/bin/python tools/end_to_end.py /tmp/reduced_TAN_C14.fits
+```
+
 
 [Tree construction times](growth07.jsonl) in milliseconds are medians of
 four fresh processes per configuration with rotating run order. Each input
@@ -164,7 +230,7 @@ tree metadata. The flat mode can change results on tied intensities.
 
 ## Version 0.4 workflow
 
-With 0.4.0 installed in the active environment, use a separate environment
+From the v0.4.0 checkout with 0.4.0 installed in the active environment, use a separate environment
 for the published 0.3.0 wheel.
 
 ```sh

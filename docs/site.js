@@ -26,10 +26,11 @@ const cases = [
   ["L1448", 1373.85, 23.45, 58.58, 139],
   ["Herschel", 1932.31, 31.86, 60.65, 648],
   ["HI4PI", 9365.95, 117.59, 79.65, 431],
-  ["Full workflow", 10503.65, 425.91, 24.66, 431],
+  ["Full workflow", 10743.82, 362.24, 29.66, 431],
   ["Hubble XDF", 55414.39, 225.24, 246.02, 3053],
   ["Separate regions", 528.87, 223.12, 2.37, 4],
-  ["Connected HI4PI", 86.81, 81.89, 1.06, 431]
+  ["Connected HI4PI", 86.81, 81.89, 1.06, 431],
+  ["Hubble GOODS-N", 13088.01, 10167.50, 1.29, 64301]
 ];
 const el = id=>document.getElementById(id);
 
@@ -41,12 +42,12 @@ function show(i){
   const [,old,time,ratio,n]=cases[i];
   el('speed').textContent=ratio+'×';
   el('note').textContent='speedup · '+n+' structures';
-  el('candidate').textContent=i>=12?'v0.6 · 4 workers':'astro-tree-rs';
-  el('label').textContent=i>=12?'v0.6 · 1 worker':i===6?'Python + sparse index':'astrodendro 0.3.1';
+  el('candidate').textContent=i===14?'v0.8 · 4 workers':i>=12?'v0.6 · 4 workers':'astro-tree-rs';
+  el('label').textContent=i===14?'v0.7 · 4 workers':i>=12?'v0.6 · 1 worker':i===6?'Python + sparse index':'astrodendro 0.3.1';
   el('old').textContent=format(old);
   el('new').textContent=format(time);
   el('fast').style.width=(100*time/old)+'%';
-  el('params').textContent=i===13?'HI4PI · connected across candidate cuts · one growth partition':
+  el('params').textContent=i===14?'GOODS-N · 419 million pixels · 37 regions · median of 3 builds':i===13?'HI4PI · connected across candidate cuts · one growth partition':
     i===12?'Synthetic 128³ cube · four separated regions · construction only':
     i===11?'F435W · 10,500 × 10,500 · construction only · one run':i===10?'HI4PI · 10.1 million voxels · FITS to catalog and HDF5 · 4 workers':
     i===9?'450 × 150 × 150 · minimum 1 K · delta 0.5 · 20 pixels':
@@ -55,7 +56,7 @@ function show(i){
     (i<3?'400 × 400 · minimum 2.5':'51 × 51 × 51 · minimum 4.5')+
     [' · 20 pixels',' · no extra pruning',' · delta 1'][i%3];
 }
-for(const i of [10,11,9,8,7,12,13,6,0,1,2,3,4,5]) picker.add(new Option(cases[i][0], i));
+for(const i of [10,14,11,9,8,7,12,13,6,0,1,2,3,4,5]) picker.add(new Option(cases[i][0], i));
 show(10);
 
 const shells = ['Linux / macOS', 'Windows PowerShell'];

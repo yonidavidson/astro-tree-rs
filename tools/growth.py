@@ -15,7 +15,12 @@ def worker(root, case, mode, workers):
     from astropy.io import fits
     from survey import INPUTS
 
-    if case in ("slabs","joined"):
+    if case=="mosaic":
+        rng = np.random.default_rng(108)
+        data = rng.integers(0, 10, (2048,2048)).astype("f4")
+        data[rng.random(data.shape)>.15] = 0
+        opts = dict(min_value=0, min_delta=1, min_npix=3)
+    elif case in ("slabs","joined"):
         data = np.random.default_rng(33).integers(1, 128, (128,128,128)).astype("f4")
         data[::32] = 0
         if case=="joined":

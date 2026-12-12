@@ -5,7 +5,7 @@ use super::{parallel_pixels, process};
 use numpy::{PyReadonlyArray1, PyReadwriteArray1};
 use pyo3::{exceptions::PyValueError, prelude::*};
 
-type Row = (usize, usize, f64, f64, Vec<usize>);
+pub(super) type Row = (usize, usize, f64, f64, Vec<usize>);
 
 fn disconnected(p: &[i64], split: usize, stride: usize) -> bool {
     let mut a = p.partition_point(|&v| (v as usize) < split - stride);
@@ -88,6 +88,18 @@ pub fn indexed(
                 return Err(PyValueError::new_err("sample count mismatch"));
             }
             if n == 1 {
+                if workers > 1
+                    && shape.len() == 2
+                    && !periodic.iter().any(|&x| x)
+                    && p.len() >= 65536
+                    && p.len() <= out.len() / 4
+                {
+                    if let Some(result) = super::stripes::grow(
+                        p, order, out, stride, min_npix, delta, workers, value, single,
+                    )? {
+                        return Ok(result);
+                    }
+                }
                 if let Some(result) = connected(
                     p, order, out, &shape, &periodic, min_npix, delta, workers, value, single,
                 )? {
@@ -182,7 +194,25 @@ pub fn indexed(
             Ok((rows, n))
         };
 
-    if let Ok(x) = values.extract::<PyReadonlyArray1<f32>>() {
+    if let Ok(x) = values.extract::<PyReadonlyArray1<u8>>() {
+        let x = x.as_slice()?;
+        run(x.len(), &|i| x[i] as f64, false)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<i8>>() {
+        let x = x.as_slice()?;
+        run(x.len(), &|i| x[i] as f64, false)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<u16>>() {
+        let x = x.as_slice()?;
+        run(x.len(), &|i| x[i] as f64, false)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<i16>>() {
+        let x = x.as_slice()?;
+        run(x.len(), &|i| x[i] as f64, false)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<u32>>() {
+        let x = x.as_slice()?;
+        run(x.len(), &|i| x[i] as f64, false)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<i32>>() {
+        let x = x.as_slice()?;
+        run(x.len(), &|i| x[i] as f64, false)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<f32>>() {
         let x = x.as_slice()?;
         run(x.len(), &|i| x[i] as f64, true)
     } else {
@@ -358,7 +388,7 @@ pub fn mapped_sort(
         for (i, d) in dst.iter_mut().enumerate() {
             *d = i as isize;
         }
-        // SAFETY: only native, contiguous f32/f64 buffers are accepted.
+        // SAFETY: only native, contiguous numeric buffers are accepted.
         // NumPy borrows both arrays for this call, with exclusive access
         // to the aligned, equal-length intp output. Numeric argsort reads
         // the values and reorders only the indices. The GIL stays held.
@@ -381,7 +411,19 @@ pub fn mapped_sort(
         }
         Ok(())
     }
-    if let Ok(x) = values.extract::<PyReadonlyArray1<f32>>() {
+    if let Ok(x) = values.extract::<PyReadonlyArray1<u8>>() {
+        sort(x, dst)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<i8>>() {
+        sort(x, dst)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<u16>>() {
+        sort(x, dst)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<i16>>() {
+        sort(x, dst)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<u32>>() {
+        sort(x, dst)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<i32>>() {
+        sort(x, dst)
+    } else if let Ok(x) = values.extract::<PyReadonlyArray1<f32>>() {
         sort(x, dst)
     } else {
         sort(values.extract::<PyReadonlyArray1<f64>>()?, dst)

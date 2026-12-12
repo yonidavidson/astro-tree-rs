@@ -103,12 +103,13 @@ def main(argv=None):
                 parser.error("periodic axis outside the array")
             opts = dict(min_value=args.min_value, min_delta=args.min_delta,
                         min_npix=args.min_npix, wcs=WCS(hdu.header))
-            if data.dtype.kind != "f" or args.verify:
+            fallback = data.dtype.kind in "iu" and data.itemsize > 4
+            if fallback or args.verify:
                 from .compat import compute, periodic_neighbours
                 reference_options = dict(opts, neighbours=periodic_neighbours(axes) if axes else None)
-            if data.dtype.kind != "f":
+            if fallback:
                 if args.scratch or args.tie_order != "numpy" or args.compression != "gzip":
-                    parser.error("disk mode, flat ties and compression options require float data")
+                    parser.error("disk mode, flat ties and compression options require float or up to 32-bit integer data")
                 tree = compute(data, **reference_options)
                 if not len(tree):
                     parser.error("no structures survived the thresholds")

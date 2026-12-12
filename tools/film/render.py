@@ -170,7 +170,46 @@ def survey(im,proj,u):
     d.line(pts+[pts[0]],(255,193,135,208),3)
     return im
 
+# The third FITS axis records optical velocity in m/s. Each leaf's
+# channel profile sums its assigned intensities, normalized for display.
+header = fits.getheader(data/'l1448.fits')
+assert header['CTYPE3']=='VOPT' and header['CUNIT3']=='m s-1'
+velocity = (header['CRVAL3']+(np.arange(len(sky))+1-header['CRPIX3'])*header['CDELT3'])/1000
+profiles = [np.where(tree.index_map==i,sky,0.).sum(axis=(1,2),dtype=float) for i in (84,121)]
+means = [np.average(velocity,weights=p) for p in profiles]
+assert round((means[1]-means[0])*1000)==649
+
+def spectra(u):
+    im,_=cloud(u,gas,.96+.035*u,.61,11.5)
+    im=shade(im,.85)
+    d=ImageDraw.Draw(im)
+    top(d,'L1448   /   GAS MOTION','13CO')
+    text(d,600,184,'Do the clumps move together?',68,white,'i','mm')
+    x=lambda v: round(105+(v-3.5)*550)
+    d.line((105,594,1095,594),dim,2)
+    for v in [3.5,4,4.5,5]:
+        d.line((x(v),594,x(v),605),dim,2)
+        text(d,x(v),638,f'{v:.1f}',30,dim,'m','mm')
+    for i,(a,m,c) in enumerate(zip(profiles,means,[gold,blue])):
+        scale=ease(u,1+i*1.25,3+i*1.25)
+        pts=[(x(v),593-round(200*scale*h/a.max())) for v,h in zip(velocity,a) if 3.5<=v<=5.3]
+        if scale>0:
+            d.line(pts,c,6,joint='curve')
+            for y in range(337,590,16):
+                d.line((x(m),y,x(m),y+7),c,2)
+            text(d,x(m),290,f'{"AB"[i]}  {m:.2f} km/s',37,c,'b','mm')
+    if u>=6.2:
+        z=round(x(means[0])+(x(means[1])-x(means[0]))*ease(u,6.2,7.7))
+        d.line((x(means[0]),350,z,350),white,4)
+        for k in [x(means[0]),z]:dot(d,k,350,7,white)
+    text(d,600,755,'Line of sight   /   km/s' if u<7.6 else 'About 650 m/s apart',63,white if u<7.6 else gold,'b','mm')
+    return im
+
 def stage(t):
+    if 17.31 <= t < 31.31:
+        return spectra(t-17.31)
+    if t>=31.31:
+        t-=14
     if t<4.18:
         im,_=cloud(t,gas,-.72+.18*t,.37,11+14*(1-ease(t,-1,5)),430)
         vignette(im)
@@ -225,30 +264,30 @@ def stage(t):
             text(d,x,739,a,51,white if on else dim)
             text(d,x,797,b,26,gold if on else dim,'m')
     elif t<47:
-        u=max(0,t-32.5)
+        u=max(0,t-32.5)*10.74382/10.5
         im,_=cloud(t,hi,.84+.036*u,.38,8)
         im=shade(im,.88)
         d=ImageDraw.Draw(im)
         top(d,'HI4PI   /   FULL WORKFLOW','05   /   06')
-        if u<10.5:
-            text(d,60,200,'Same data. Same task.' if u<6.8 else '24.7× faster',74,white if u<6.8 else gold,'i')
-            for j,(name,end,col) in enumerate([('astrodendro',10.50365,blue),('Rust + Python',.42591,gold)]):
+        if u<10.74382:
+            text(d,60,200,'Same data. Same task.' if u<6.8 else '29.7× faster',74,white if u<6.8 else gold,'i')
+            for j,(name,end,col) in enumerate([('astrodendro',10.74382,blue),('Rust + Python',.36224,gold)]):
                 y=359+j*195
                 text(d,60,y,name,56,col)
                 text(d,1140,y,f'{min(end,u):.2f} s',59,white,'m','rm')
                 d.rounded_rectangle((60,y+60,1140,y+92),16,fill='#25374c')
-                px=60+1080*min(u,end)/10.50365
+                px=60+1080*min(u,end)/10.74382
                 d.rounded_rectangle((60,y+60,max(62,px),y+92),min(16,(px-60)/2),fill=col)
                 if u<end:dot(d,px,y+76,14,white)
-            text(d,60,766,'v0.4   /   4 workers   /   median of 3 runs',32,dim,'m')
+            text(d,60,766,'v0.7   /   4 workers   /   median of 3 runs',32,dim,'m')
         else:
             for j,(x,y) in enumerate(sources):
                 if j<431*ease(u,10.5,12.25):
                     dot(d,70+x*7,128+y*3.22,3,'#42798b')
-            text(d,600,300,'24.7×',206,gold,'b','mm')
+            text(d,600,300,'29.7×',206,gold,'b','mm')
             text(d,600,480,'faster',108,white,'i','mm')
             text(d,600,665,'431 of 431 structures matched',62,white,'b','mm')
-            text(d,600,760,'10.50 s   →   0.43 s',43,blue,'m','mm')
+            text(d,600,760,'10.74 s   →   0.36 s',43,blue,'m','mm')
     elif t<52.93:
         u=t-47
         j=int(u>1.95)+int(u>3.68)
@@ -285,16 +324,16 @@ for tr in trees:
 def frame(j):
     t=j/FPS
     im=stage(t)
-    for when in [4.18,11.14,17.31,24.45,32.45,43.01,47,52.93]:
+    for when in [4.18,11.14,17.31,31.31,38.45,46.45,57.01,61,66.93]:
         if abs(t-when)<.22:
             im=Image.blend(im,Image.new('RGB',im.size,'#a9dafa'),.29*(1-abs(t-when)/.22)**2)
-    if t>57.1:im=shade(im,ease(t,57.1,58))
+    if t>71.1:im=shade(im,ease(t,71.1,72))
     return im.tobytes()
 
 if __name__=='__main__':
     if 'preview' in sys.argv:
         grid=Image.new('RGB',(1200,1200))
-        for i,t in enumerate([1.1,3.8,6,10.8,16,22.8,26.7,31.9,39.5,45,48,55]):
+        for i,t in enumerate([1.1,6,10.8,16,23,28,36.8,40.7,53.5,59,62,69]):
             grid.paste(stage(t).resize((400,300)),(i%3*400,i//3*300))
         grid.save(base/'review.jpg',quality=94)
     else:
@@ -303,7 +342,7 @@ if __name__=='__main__':
         cmd += [str(base/'mix.wav')]
         cmd += '-c:v libx264 -threads 2 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart docs/structure.mp4'.split()
         with get_context('fork').Pool(3) as pool,subprocess.Popen(cmd,stdin=subprocess.PIPE) as enc:
-            for j,buf in enumerate(pool.imap(frame,range(58*FPS))):
+            for j,buf in enumerate(pool.imap(frame,range(72*FPS))):
                 if j%120==0:print(j,flush=True)
                 enc.stdin.write(buf)
         if enc.returncode:raise RuntimeError("encoding failed")

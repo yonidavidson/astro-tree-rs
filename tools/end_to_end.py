@@ -33,7 +33,7 @@ def worker(source, folder, mode):
         analyzed = perf_counter()
         tree.save_to(path)
     else:
-        tree = build(data, scratch=folder if disk else None, **options)
+        tree = build(data, workers=workers, scratch=folder if disk else None, **options)
         built = perf_counter()
         table = catalog(tree, workers=workers)
         analyzed = perf_counter()
@@ -48,23 +48,26 @@ def worker(source, folder, mode):
                           hdf5=end-analyzed, peak_MiB=rss, bytes=path.stat().st_size)))
 
 
-def compare(source, previous):
+def compare(source, previous=None):
     import numpy as np
     from astro_tree_rs import load
     from survey import INPUTS
     with open(source, "rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != INPUTS["HI4PI"][1]:
             raise ValueError("expected HI4PI sample")
+    modes = ["upstream", "serial", "parallel", "disk"]
+    if previous:
+        modes.insert(1,"previous")
     for i in range(3):
         with TemporaryDirectory() as folder:
-            for mode in ["upstream", "previous", "serial", "parallel", "disk"][::(-1)**i]:
+            for mode in modes[::(-1)**i]:
                 python = previous if mode == "previous" else sys.executable
                 run = subprocess.check_output([python, __file__, source, folder, mode], text=True)
                 print(run.strip(), flush=True)
             def read(name):
                 return load(Path(folder)/(name+".h5")), np.load(Path(folder)/(name+".npy"))
             ref, centers = read("upstream")
-            for mode in ("previous", "serial", "parallel", "disk"):
+            for mode in modes[1:]:
                 tree, table = read(mode)
                 np.testing.assert_array_equal(tree.index_map, ref.index_map)
                 np.testing.assert_array_equal(tree.data, ref.data)

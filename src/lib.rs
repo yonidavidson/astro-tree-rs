@@ -4,6 +4,7 @@ use std::collections::BinaryHeap;
 mod indexed;
 mod stats;
 mod storage;
+mod stripes;
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 struct Node {

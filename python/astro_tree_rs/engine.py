@@ -60,6 +60,25 @@ class Tree:
 def _numpy_run(flat, threshold, directory, block):
     """Preserve the exact native-dtype NumPy permutation across all slabs."""
     dtype = flat.dtype.newbyteorder('=')
+    if directory is None and flat.size > max(block, 16_777_216):
+        # Bound the temporary mask on large images. Allocate exact-size
+        # outputs once instead of concatenating per-block index arrays.
+        spans = range(0, flat.size, block)
+        count = sum(np.count_nonzero(flat[i:i+block] > threshold) for i in spans)
+        p, x = np.empty(count, np.int64), np.empty(count, dtype)
+        offset = 0
+        for i in spans:
+            part = flat[i:i+block]
+            indices = np.flatnonzero(part > threshold)
+            end = offset + indices.size
+            p[offset:end] = indices+i
+            x[offset:end] = part[indices]
+            if not np.isfinite(x[offset:end]).all():
+                raise ValueError("selected intensities must be finite")
+            offset = end
+        if offset != count:
+            raise ValueError("input changed during selection")
+        return x, p
     if directory is None:
         p = np.flatnonzero(flat > threshold).astype(np.int64, copy=False)
         x = flat[p].astype(dtype, copy=False)
@@ -129,9 +148,8 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
     on disk. The default is 'numpy'.
     """
     data = np.asanyarray(data)
-    if (data.ndim not in (2, 3) or not data.size or data.dtype.kind != 'f'
-            or data.itemsize not in (4, 8) or np.ma.isMaskedArray(data)):
-        raise ValueError("expected a nonempty float32 or float64 image or cube")
+    if (data.ndim not in (2, 3) or not data.size or data.dtype.str[1:] not in ('f4','f8','i1','u1','i2','u2','i4','u4') or np.ma.isMaskedArray(data)):
+        raise ValueError("expected a nonempty float32/64 or 8/16/32-bit integer image or cube")
     if (not np.isfinite([min_delta, min_value]).all() or min_delta < 0
             or index(min_npix) < 0 or index(block_pixels) < 1):
         raise ValueError("invalid thresholds or block size")
@@ -154,7 +172,7 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
         if tie_order in ("flat", "checked") or (disk and tie_order == "auto"):
             values, orders = _runs(flat, min_value, directory, block_pixels if disk else flat.size)
             rows = _native.compact(values, orders, labels.view(np.uint32), data.shape,
-                                   periodic, min_npix, min_delta, data.itemsize == 4, workers,
+                                   periodic, min_npix, min_delta, data.dtype.kind == "f" and data.itemsize == 4, workers,
                                    tie_order != "flat")
             del values, orders
             if rows is not None:

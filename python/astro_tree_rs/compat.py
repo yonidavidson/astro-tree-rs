@@ -35,12 +35,16 @@ def compute(data, min_value="min", min_delta=0, min_npix=0,
         raise ValueError("backend must be auto, rust or python")
     supported = (
         type(data) in (np.ndarray, np.memmap) and data.ndim in (2, 3)
-        and data.size and data.dtype.kind == 'f' and data.dtype.itemsize in (4, 8)
+        and data.size and data.dtype.str[1:] in ('f4','f8','i1','u1','i2','u2','i4','u4')
         and is_independent is None and not verbose
         and (neighbours is None or isinstance(neighbours, _Periodic))
         and isinstance(min_npix, (int, np.integer)) and 0 <= min_npix <= np.iinfo(np.intp).max
         and type(min_delta) in (int, float) and np.isfinite(float(min_delta))
     )
+    # Upstream subtracts in the original signed dtype. A wide range can
+    # overflow its pruning comparison. Keep auto mode compatible there.
+    if backend != "python" and supported and data.dtype.kind == "i":
+        supported = int(data.max()) - int(data.min()) <= np.iinfo(data.dtype).max
     if backend == "python" or not supported:
         if backend == "rust":
             raise ValueError("unsupported Rust input or options, use backend='auto'")
@@ -65,7 +69,7 @@ def compute(data, min_value="min", min_delta=0, min_npix=0,
     order = keep[np.argsort(flat[keep])[::-1]].astype(np.int64, copy=False)
     del keep
     groups = grow(np.asarray(flat[order], dtype=np.float64), order, data.shape,
-                  min_npix, min_delta, data.dtype.itemsize == 4, periodic)
+                  min_npix, min_delta, data.dtype.kind == "f" and data.dtype.itemsize == 4, periodic)
     del order
     objects = {}
     labels = np.full(data.size, -1, np.int32)

@@ -48,6 +48,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(Path(_
         page.locator("#watch").click()
         page.keyboard.press('Escape')
         page.wait_for_function("!document.querySelector('dialog').open")
+        assert page.evaluate("document.querySelector('video').duration===72")
+        page.select_option("#case-picker", label="Hubble GOODS-N")
+        assert "v0.8" in page.inner_text("#candidate")
         page.select_option("#case-picker", label="Separate regions")
         assert page.inner_text("#candidate") == "v0.6 · 4 workers"
         page.select_option("#case-picker", label="HI4PI")

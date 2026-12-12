@@ -6,7 +6,7 @@ use std::io::Write;
 // File access stays on the caller thread. Workers only touch owned buffers.
 #[pyfunction]
 pub fn encode(py: Python<'_>, input: Vec<Py<PyBytes>>, width: usize) -> PyResult<Vec<Py<PyBytes>>> {
-    if !matches!(width, 4 | 8) || input.len() > 64 {
+    if !matches!(width, 1 | 2 | 4 | 8) || input.len() > 64 {
         return Err(PyValueError::new_err("invalid HDF5 chunk batch"));
     }
     let data: Vec<_> = input.iter().map(|p| p.as_bytes(py)).collect();

@@ -16,15 +16,15 @@
 <div class="intro">
 <small>ASTRONOMY &nbsp; / &nbsp; RUST + PYTHON</small>
 <h1>From peaks<br>to <em>branches.</em></h1>
-<p>Trace the structure of interstellar gas. Build dendrograms in Rust and explore them in Python.</p>
-<div class="actions"><a href="structure.mp4?v=film06" id="watch" aria-haspopup="dialog"><span aria-hidden="true"></span>Watch film <time datetime="PT58S">0:58</time></a><a href="#start">Get started ↓</a></div>
+<p>Find clumps of gas in telescope data. See how they connect and measure how fast they move.</p>
+<div class="actions"><a href="structure.mp4?v=film08" id="watch" aria-haspopup="dialog"><span aria-hidden="true"></span>Watch film <time datetime="PT1M12S">1:12</time></a><a href="#start">Get started ↓</a></div>
 </div>
 <div class="sky-label">L1448 &nbsp; / &nbsp; ¹³CO</div>
 </section>
 <dialog id="cinema" aria-label="Where does one cloud end?">
 <button id="close" aria-label="Close film" autofocus>×</button>
-<video playsinline controls preload="metadata" poster="poster.jpg?v=film06" aria-label="Where does one cloud end? A narrated look at the AI-assisted Rust port" src="structure.mp4?v=film06">
-<track kind="captions" label="English" srclang="en" src="structure.vtt">
+<video playsinline controls preload="metadata" poster="poster.jpg?v=film08" aria-label="Where does one cloud end? A narrated look at the AI-assisted Rust port" src="structure.mp4?v=film08">
+<track kind="captions" label="English" srclang="en" src="structure.vtt?v=motion08">
 </video>
 </dialog>
 <section id="bench">
@@ -37,8 +37,8 @@
 </div></div>
 <p id="params"></p>
 <details><summary>What was measured?</summary>
-<p>We used AI to help port tree construction to Rust. On HI4PI, the v0.4 workflow read FITS, built the tree, calculated centroids and saved HDF5. All 431 structures matched astrodendro. Times are medians of three runs per implementation.</p>
-<p>Other cases measure construction only. Hubble XDF is a single run. The two worker comparisons use v0.6. Performance varies with hardware, thresholds and data density.</p>
+<p>We used AI to help port tree construction to Rust. On HI4PI, the v0.7 workflow read FITS, built the tree, calculated centroids and saved HDF5. All 431 structures matched astrodendro. Times are medians of three runs per implementation.</p>
+<p>Other cases measure construction only. Hubble XDF is a single run. The two worker comparisons use v0.6. GOODS-N compares four-worker construction in memory with v0.7 and v0.8. Performance varies with hardware, thresholds and data density.</p>
 <a href="https://github.com/yonidavidson/astro-tree-rs/tree/main/validation">See the data and methods ↗</a></details>
 </section>
 <section id="start"><small>02 &nbsp; / &nbsp; QUICKSTART</small>
@@ -54,16 +54,17 @@ path = files('astrodendro') / 'tests/benchmark_data/2d.fits'
 tree = compute(fits.getdata(path), min_value=2.5, min_npix=20)
 print(len(tree))  # 37 structures</code></pre>
 </details>
-<div class="links"><a href="https://github.com/yonidavidson/astro-tree-rs/tree/main/guide">User guide ↗</a><a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/examples/first-tree.ipynb">Notebook ↗</a><a href="https://pypi.org/project/astro-tree-rs/">PyPI ↗</a></div>
+<div class="links"><a href="https://github.com/yonidavidson/astro-tree-rs/tree/main/guide">User guide ↗</a><a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/examples/cloud-motion.ipynb">Explore L1448 ↗</a><a href="https://pypi.org/project/astro-tree-rs/">PyPI ↗</a></div>
 </section>
 <details class="transcript"><summary>Transcript and data sources</summary>
 <p>Where does one cloud of gas end, and another begin? In this radio observation, bright peaks look like separate islands. Lower the threshold, and they connect. Astronomers trace those connections to study how gas gathers in regions where stars form.</p>
+<p>Are these two clumps moving together? Radio waves tell us how fast gas moves along our line of sight. Here, their speeds differ by about six hundred and fifty meters per second. That helps us study motion inside a stellar nursery.</p>
 <p>We used AI to port the tree-building algorithm to Rust. Researchers still work in Python.</p>
-<p>We tested it on ten million measurements of hydrogen. From reading the data, to finding the centers, to saving the tree. Astrodendro took ten and a half seconds. Our Rust-powered workflow finished in under half a second. But did it find the same structures? All 431 structures matched.</p>
+<p>We tested it on ten million measurements of hydrogen. From reading the data, to finding the centers, to saving the tree. Astrodendro took about eleven seconds. Our Rust-powered workflow finished in under half a second. But did it find the same structures? All 431 structures matched.</p>
 <p>Now you can change the cutoff, rerun the analysis, and see which peaks survive. Explore your own data with astro-tree-rs.</p>
-<p>The 3D views show sky position and spectral velocity. Color and particles visualize radio intensity. In L1448, changing the cutoff from 1.0 to 1.3 to 1.6 gives 73, 61 and 47 peaks. The HI4PI comparison uses the measured v0.4 workflow. <a href="#bench">Benchmark details</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/tree/main/tools/film">Sources and synthetic voice credits</a></p>
+<p>The 3D views show sky position and spectral velocity. Color and particles visualize radio intensity. In L1448, changing the cutoff from 1.0 to 1.3 to 1.6 gives 73, 61 and 47 peaks. The normalized spectra give line-of-sight centroids of 4.16 and 4.81 km/s. These measurements alone cannot establish whether the clumps are bound by gravity. The HI4PI comparison uses the measured v0.7 workflow. <a href="#bench">Benchmark details</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/tree/main/tools/film">Sources and synthetic voice credits</a></p>
 </details>
 </main>
-<footer><a href="#top">astro-tree-rs ↑</a><a href="structure.mp4?v=film06" download>Download film · MP4 ↓</a></footer>
-<script src="site.js?v=cinema"></script>
+<footer><a href="#top">astro-tree-rs ↑</a><a href="structure.mp4?v=film08" download>Download film · MP4 ↓</a></footer>
+<script src="site.js?v=motion08"></script>
 </body></html>
