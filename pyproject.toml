@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "astro-tree-rs"
-version = "0.6.0"
+version = "0.7.0"
 requires-python = ">=3.10"
 description = "Rust acceleration for astrodendro with Python compatibility"
 readme = "README.md"
@@ -20,6 +20,8 @@ Source = "https://github.com/yonidavidson/astro-tree-rs"
 Documentation = "https://yonidavidson.github.io/astro-tree-rs/"
 
 [project.optional-dependencies]
+distributed = ["dask[distributed]>=2024.1"]
+opencl = ["pyopencl>=2024.1"]
 viewer = ["matplotlib>=3.7"]
 test = ["pytest>=8", "scipy"]
 

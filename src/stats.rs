@@ -1,9 +1,9 @@
 // Each axis has ordinary and half-shifted moments. Choosing the shorter
 // bounding span after subtree reduction matches astrodendro's wrap rule.
-use numpy::{PyArray2, PyReadonlyArray1};
+use numpy::{PyArray2, PyReadonlyArray1, PyReadonlyArray2};
 use pyo3::{exceptions::PyValueError, prelude::*};
 
-const WIDTH: usize = 30;
+const WIDTH: usize = 36;
 type Row = [f64; WIDTH];
 
 fn initial() -> Row {
@@ -16,17 +16,68 @@ fn initial() -> Row {
 }
 
 fn combine(a: &mut Row, b: &Row) {
-    for k in 26..30 {
-        a[k] += b[k];
+    // Translate the incoming local moments into the receiving origin.
+    // Never divide by a partial intensity sum (signed weights can cancel).
+    if b[0] == 0. {
+        return;
+    }
+    if a[0] == 0. {
+        *a = *b;
+        return;
+    }
+    for y in 0..2 {
+        for x in 0..2 {
+            let dx = b[30 + x] - a[30 + x];
+            let dy = b[32 + y] - a[32 + y];
+            let k = 26 + y * 2 + x;
+            a[k] += b[k] + dx * b[12 + 4 * y] + dy * b[4 + 4 * x] + dx * dy * b[1];
+        }
+    }
+    for j in 0..6 {
+        let i = 2 + 4 * j;
+        let d = b[30 + j] - a[30 + j];
+        a[i] = a[i].min(b[i]);
+        a[i + 1] = a[i + 1].max(b[i + 1]);
+        a[i + 2] += b[i + 2] + d * b[1];
+        a[i + 3] += b[i + 3] + 2. * d * b[i + 2] + d * d * b[1];
     }
     a[0] += b[0];
     a[1] += b[1];
-    for i in (2..26).step_by(4) {
-        a[i] = a[i].min(b[i]);
-        a[i + 1] = a[i + 1].max(b[i + 1]);
-        a[i + 2] += b[i + 2];
-        a[i + 3] += b[i + 3];
+}
+
+#[pyfunction]
+pub fn merge_rows(
+    mut dst: numpy::PyReadwriteArray2<f64>,
+    src: PyReadonlyArray2<f64>,
+) -> PyResult<()> {
+    let (a, b) = (dst.as_slice_mut()?, src.as_slice()?);
+    if a.len() != b.len() || a.len() % WIDTH != 0 {
+        return Err(PyValueError::new_err("invalid partials"));
     }
+    for (x, y) in a.chunks_exact_mut(WIDTH).zip(b.chunks_exact(WIDTH)) {
+        combine(x.try_into().unwrap(), y.try_into().unwrap());
+    }
+    Ok(())
+}
+
+#[pyfunction]
+pub fn subtree_moments(
+    mut table: numpy::PyReadwriteArray2<f64>,
+    edges: Vec<(usize, usize)>,
+) -> PyResult<()> {
+    let data = table.as_slice_mut()?;
+    let n = data.len() / WIDTH;
+    for (i, c) in edges {
+        if i >= n || c >= n || c == i {
+            return Err(PyValueError::new_err("invalid subtree index"));
+        }
+        let child: Row = data[c * WIDTH..(c + 1) * WIDTH].try_into().unwrap();
+        combine(
+            (&mut data[i * WIDTH..(i + 1) * WIDTH]).try_into().unwrap(),
+            &child,
+        );
+    }
+    Ok(())
 }
 
 fn scan(
@@ -53,6 +104,13 @@ fn scan(
             for (j, t) in [x, wrapped].iter().enumerate() {
                 let base = 2 + 8 * axis + 4 * j;
                 let t = *t as f64;
+                r[base] = r[base].min(t);
+                r[base + 1] = r[base + 1].max(t);
+                let origin = 30 + axis * 2 + j;
+                if r[0] == 1. {
+                    r[origin] = t;
+                }
+                let t = t - r[origin];
                 if axis == 0 {
                     horizontal[j] = value * t;
                 } else if axis == 1 {
@@ -60,8 +118,6 @@ fn scan(
                         r[26 + j * 2 + k] += x * t;
                     }
                 }
-                r[base] = r[base].min(t);
-                r[base + 1] = r[base + 1].max(t);
                 r[base + 2] += value * t;
                 r[base + 3] += value * t * t;
             }

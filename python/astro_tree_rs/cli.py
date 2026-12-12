@@ -51,8 +51,8 @@ def main(argv=None):
         parser.add_argument("--" + name, help="quantity with units, e.g. " + example)
     parser.add_argument("--scratch", type=Path, help="existing directory for disk-backed construction")
     parser.add_argument("--block-pixels", type=int, default=2_097_152)
-    parser.add_argument("--tie-order", choices=["numpy", "auto", "checked", "flat"], default="numpy",
-                        help="auto retries ties with NumPy, checked rejects ties, flat can change tied merges")
+    parser.add_argument("--tie-order", choices=["numpy", "mapped", "auto", "checked", "flat"], default="numpy",
+                        help="mapped uses disk indices, auto retries ties with mapped ordering, checked rejects ties, flat can change tied merges")
     args = parser.parse_args(argv)
     if not 1 <= args.workers <= 64 or args.block_pixels < 1:
         parser.error("use 1..64 workers and a positive block size")

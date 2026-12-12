@@ -1,4 +1,4 @@
-"""Compare a v0.5 interpreter against this checkout's installed wheel on Linux."""
+"""Compare a baseline interpreter against this checkout's installed wheel on Linux."""
 import hashlib
 from importlib.metadata import version
 import json
@@ -15,9 +15,11 @@ def worker(root, case, mode, workers):
     from astropy.io import fits
     from survey import INPUTS
 
-    if case == "slabs":
+    if case in ("slabs","joined"):
         data = np.random.default_rng(33).integers(1, 128, (128,128,128)).astype("f4")
         data[::32] = 0
+        if case=="joined":
+            data[::32,64,64]=1
         opts = dict(min_value=0, min_delta=50, min_npix=200)
     else:
         name, sha, cutoff, delta = INPUTS[case]
@@ -40,7 +42,7 @@ def worker(root, case, mode, workers):
 
 
 def compare(root, old):
-    for case, mode in [('slabs','memory'), ('HI4PI','memory'), ('HI4PI','disk')]:
+    for case, mode in [('slabs','memory'), ('joined','memory'), ('HI4PI','memory'), ('HI4PI','disk')]:
         signature = None
         for iteration in range(4):
             jobs = [(old,1), (old,4), (sys.executable,1), (sys.executable,4)]

@@ -15,7 +15,7 @@ def measure(folder, mode):
     data = np.load(Path(folder)/"ramp.npy", mmap_mode="r")
     result = build(data, min_value=0, workers=4, block_pixels=262144,
                    scratch=folder if mode != "memory" else None,
-                   tie_order="flat" if mode == "flat" else "numpy")
+                   tie_order="numpy" if mode == "memory" else mode)
     if len(result) != 1 or np.any(result.index_map != 0):
         raise ValueError("unexpected labeling of strictly increasing cube")
     print(hashlib.sha256(result.index_map).hexdigest())
@@ -25,9 +25,12 @@ def run():
     with TemporaryDirectory() as root:
         # Unique, contiguous, exactly representable float32 intensities.
         data = np.arange(1, 2**23+1, dtype="f4").reshape(128, 256, 256)
+        if "--ties" in sys.argv:
+            # Extended plateaus, still exactly one connected source.
+            np.ceil(data/64, out=data)
         np.save(Path(root)/"ramp.npy", data)
         del data
-        for mode in ["memory", "numpy", "flat"]:
+        for mode in ["memory", "numpy", "mapped", "flat"]:
             with TemporaryDirectory(dir=root) as folder:
                 (Path(folder)/"ramp.npy").symlink_to(Path(root)/"ramp.npy")
                 with subprocess.Popen([sys.executable, __file__, folder, mode],

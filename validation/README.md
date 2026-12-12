@@ -6,9 +6,60 @@ cube and Herschel 350 µm map are public tutorial products hosted by
 These are individual fields. No full-sky survey was processed. No input
 observations are redistributed here.
 
+## Version 0.7
+
+[Tree construction times](growth07.jsonl) in milliseconds are medians of
+four fresh processes per configuration with rotating run order. Each input
+produced identical label and Newick hashes across versions and worker counts.
+
+| Input | 0.6, 1 worker | 0.7, 1 worker | 0.6, 4 workers | 0.7, 4 workers |
+| --- | ---: | ---: | ---: | ---: |
+| Separate slabs | 500 | 458 | 271 | 250 |
+| Slabs joined by faint bridges | 520 | 455 | 464 | 306 |
+| HI4PI, memory | 96 | 80 | 84 | 83 |
+| HI4PI, scratch | 161 | 145 | 124 | 116 |
+
+In the joined synthetic cube, workers grow four regions independently
+until they reach the brightness of the bridges. HI4PI stayed in one
+partition. In a [separate single-worker check](single07.json) on the
+separated cube, median time fell from 533 ms in 0.5 to 417 ms in 0.7
+over five runs each.
+
+On [8,388,608 tied samples](tied07.jsonl), using mapped ordering with
+scratch space reduced sampled peak anonymous memory from 80 to 22 MiB.
+Total resident memory including file-backed pages was about 249 MiB
+in both scratch runs. Structure storage still grows with the tree.
+
+### Hubble Legacy Fields
+
+The [GOODS-N F435W mosaic](https://archive.stsci.edu/hlsps/hlf/v2.5/goodsn/60mas/hlsp_hlf_hst_acs-60mas_goodsn_f435w_v2.5_sci.fits)
+from STScI covers 20,480 × 20,480 pixels. At the test threshold,
+22,877,417 pixels qualified. [All full-image runs](goods.jsonl) produced
+64,301 structures and 54,604 leaves with identical label and Newick hashes.
+Four 512 × 512 cutouts containing 148 structures also matched astrodendro.
+The full-image reference was version 0.6.
+
+With scratch storage and NumPy ordering, median single-worker construction
+took 23.6 s in 0.6 and 22.6 s in 0.7 across three runs each. The shared
+machine showed substantial run-to-run variation. A single mapped run took
+55.4 s with four workers requested. Growth stayed in one partition.
+Prefer NumPy ordering here when the index array fits in memory.
+
+### Reproduce on Linux
+
+Use Python 3.12, NumPy 2.3.5, the HI4PI data below and the linked FITS file.
+Install each baseline in its own virtual environment.
+
+```sh
+python tools/growth.py /tmp/astro-inputs /path/to/v0.6.0/bin/python
+python tools/regression.py /path/to/v0.5.0/bin/python
+python tools/dense.py --ties
+python tools/goods.py goodsn.fits /path/to/v0.6.0/bin/python
+```
+
 ## Growth and ordering in version 0.6
 
-With the survey samples below and a separate v0.5.0 Python environment,
+From the v0.6.0 checkout, with the survey samples below and a separate v0.5.0 Python environment,
 reproduce the measurements on Linux with CPython 3.12 and NumPy 2.3.5.
 
 ```sh

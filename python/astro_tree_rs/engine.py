@@ -125,7 +125,8 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
     'flat' processes equal samples in descending flat index order. 'numpy'
     matches upstream and needs one in-memory index per selected pixel.
     'checked' rejects ties during external merging. 'auto' retries tied
-    external runs with NumPy ordering. The default is 'numpy'.
+    external runs with 'mapped', which stores the NumPy permutation
+    on disk. The default is 'numpy'.
     """
     data = np.asanyarray(data)
     if (data.ndim not in (2, 3) or not data.size or data.dtype.kind != 'f'
@@ -141,8 +142,10 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
         raise ValueError("disk mode requires C-contiguous input")
     if tie_order is None:
         tie_order = "numpy"
-    if tie_order not in ("flat", "numpy", "auto", "checked"):
+    if tie_order not in ("flat", "numpy", "mapped", "auto", "checked"):
         raise ValueError("invalid tie_order")
+    if tie_order == "mapped" and not disk:
+        raise ValueError("mapped ordering requires scratch")
     periodic = [False]*data.ndim
     for axis in periodic_axes:
         periodic[index(axis)] = True
@@ -161,7 +164,12 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
             for name in ("levels", "indices"):
                 (Path(directory)/name).unlink()
         x, p = _numpy_run(flat, min_value, directory, block_pixels)
-        return _native.indexed(x, p, np.argsort(x).astype(np.int64, copy=False),
+        if disk and tie_order in ("mapped","auto") and x.size:
+            perm = np.memmap(Path(directory)/"permutation", dtype=np.intp, mode="w+", shape=x.shape)
+            _native.mapped_sort(x, perm)
+        else:
+            perm = np.argsort(x)
+        return _native.indexed(x, p, perm.astype(np.int64, copy=False),
                                labels.view(np.uint32), data.shape, periodic, min_npix,
                                min_delta, workers)
     if disk:
@@ -195,16 +203,6 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
                 dict(min_value=min_value, min_delta=min_delta, min_npix=min_npix), wcs, partitions)
 
 
-def _merge(a, b):
-    a[..., 26:] += b[..., 26:]
-    a[..., :2] += b[..., :2]
-    for k in (2, 3):
-        op = np.minimum if k == 2 else np.maximum
-        op(a[..., k:26:4], b[..., k:26:4], out=a[..., k:26:4])
-    a[..., 4:26:4] += b[..., 4:26:4]
-    a[..., 5:26:4] += b[..., 5:26:4]
-
-
 def catalog(tree, *, workers=1, block_pixels=2_097_152, wrap=True):
     """Return subtree counts, intensity sums, pixel centroids and axis dispersions.
 
@@ -234,14 +232,19 @@ def catalog(tree, *, workers=1, block_pixels=2_097_152, wrap=True):
         if result is None:
             result = part
         else:
-            _merge(result, part)
-    for i, kids in children.items():
-        for c in kids:
-            _merge(result[i], result[c])
+            _native.merge_rows(result, part)
+    return _finish(result, children, data.ndim, wrap)
+
+
+def _finish(result, children, ndim, wrap):
+    from astropy.table import Table
+    n = len(children)
+    _native.subtree_moments(result, [(i,c) for i,kids in children.items() for c in kids])
+    centers = []
     out = Table(dict(_idx=np.arange(n), npix=result[:, 0].astype(np.int64),
                      intensity_sum=result[:, 1]))
     variant = np.zeros(n, dtype=int)
-    for axis, name in enumerate(("x", "y", "v")[:data.ndim]):
+    for axis, name in enumerate(("x", "y", "v")[:ndim]):
         j = 2+8*axis
         a, b = result[:, j:j+4], result[:, j+4:j+8]
         shift = (b[:, 1]-b[:, 0] < a[:, 1]-a[:, 0]) & wrap
@@ -251,11 +254,13 @@ def catalog(tree, *, workers=1, block_pixels=2_097_152, wrap=True):
         weight = np.where(result[:, 1] == 0, np.nan, result[:, 1])
         center = chosen[:, 2]/weight
         variance = chosen[:, 3]/weight-center**2
-        out[name+"_cen"] = center
+        centers.append(center)
+        origin = np.where(shift, result[:,31+axis*2], result[:,30+axis*2])
+        out[name+"_cen"] = origin + center
         out[name+"_sigma"] = np.sqrt(np.where(variance < -1e-10, np.nan,
                                              np.maximum(variance, 0)))
     xy = result[np.arange(n), 26+variant] / weight
-    out["xy_cov"] = xy - out["x_cen"] * out["y_cen"]
+    out["xy_cov"] = xy - centers[0] * centers[1]
     return out
 
 

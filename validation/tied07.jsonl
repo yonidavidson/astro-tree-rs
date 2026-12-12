@@ -1,0 +1,4 @@
+{"mode": "memory", "sampled_peak_KiB": {"RssAnon": 221072, "VmRSS": 263336}, "labels": "83ee47245398adee79bd9c0a8bc57b821e92aba10f5f9ade8a5d1fae4d8c4302"}
+{"mode": "numpy", "sampled_peak_KiB": {"RssAnon": 81936, "VmRSS": 255292}, "labels": "83ee47245398adee79bd9c0a8bc57b821e92aba10f5f9ade8a5d1fae4d8c4302"}
+{"mode": "mapped", "sampled_peak_KiB": {"RssAnon": 22616, "VmRSS": 255272}, "labels": "83ee47245398adee79bd9c0a8bc57b821e92aba10f5f9ade8a5d1fae4d8c4302"}
+{"mode": "flat", "sampled_peak_KiB": {"RssAnon": 30812, "VmRSS": 222104}, "labels": "83ee47245398adee79bd9c0a8bc57b821e92aba10f5f9ade8a5d1fae4d8c4302"}

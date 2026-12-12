@@ -93,6 +93,9 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(grow, m)?)?;
     m.add_function(wrap_pyfunction!(compact, m)?)?;
     m.add_function(wrap_pyfunction!(indexed::indexed, m)?)?;
+    m.add_function(wrap_pyfunction!(indexed::mapped_sort, m)?)?;
+    m.add_function(wrap_pyfunction!(stats::merge_rows, m)?)?;
+    m.add_function(wrap_pyfunction!(stats::subtree_moments, m)?)?;
     m.add_function(wrap_pyfunction!(stats::moments, m)?)?;
     m.add_function(wrap_pyfunction!(storage::encode, m)?)?;
     m.add_class::<storage::FitsWriter>()?;
@@ -112,8 +115,51 @@ fn process(
     retain: bool,
     workers: usize,
 ) -> PyResult<Vec<Node>> {
+    Ok(advance(
+        shape,
+        periodic,
+        min_npix,
+        delta,
+        single,
+        owner,
+        samples,
+        retain,
+        workers,
+        Forest::default(),
+        true,
+    )?
+    .nodes)
+}
+
+#[derive(Default)]
+struct Forest {
+    nodes: Vec<Node>,
+    links: Vec<usize>,
+    redirect: Vec<usize>,
+}
+
+// Partial forests must preserve provisional branches and redirects. Only
+// apply minimum-size pruning to the roots after all boundaries are joined.
+fn advance(
+    shape: &[usize],
+    periodic: &[bool],
+    min_npix: usize,
+    delta: f64,
+    single: bool,
+    owner: &mut [u32],
+    samples: impl Iterator<Item = (usize, f64)>,
+    retain: bool,
+    workers: usize,
+    forest: Forest,
+    finalize: bool,
+) -> PyResult<Forest> {
+    let Forest {
+        mut nodes,
+        mut links,
+        mut redirect,
+    } = forest;
     let size = owner.len();
-    let mut redirect = Vec::new();
+
     let significant = |node: &Node, level: f64| {
         let diff = node.peak - level;
         node.count >= min_npix
@@ -123,8 +169,7 @@ fn process(
                 diff >= delta
             }
     };
-    let mut links = Vec::new();
-    let mut nodes: Vec<Node> = Vec::new();
+
     let mut adjacent = Vec::with_capacity(6);
     let mut absorb = Vec::with_capacity(6);
     for (p, level) in samples {
@@ -135,27 +180,56 @@ fn process(
         adjacent.clear();
         let mut visit = |j: usize| {
             if owner[j] != u32::MAX {
-                adjacent.push(root(owner[j] as usize, &mut links));
+                let id = root(owner[j] as usize, &mut links);
+                if adjacent.last() != Some(&id) {
+                    adjacent.push(id);
+                }
             }
         };
-        let mut stride = 1;
-        for (&size, &wrap) in shape.iter().zip(periodic).rev() {
-            let coord = (p / stride) % size;
-            if coord > 0 {
-                visit(p - stride);
-            } else if wrap {
-                visit(p + (size - 1) * stride);
+        let w = shape[shape.len() - 1];
+        let h = shape[shape.len() - 2];
+        let plane = w * h;
+        let row = p / w;
+        let x = p % w;
+        let y = if shape.len() == 2 { row } else { row % h };
+        if x > 0
+            && x + 1 < w
+            && y > 0
+            && y + 1 < h
+            && (shape.len() == 2 || (p >= plane && p < size - plane))
+        {
+            visit(p - 1);
+            visit(p + 1);
+            visit(p - w);
+            visit(p + w);
+            if shape.len() == 3 {
+                visit(p - plane);
+                visit(p + plane);
             }
-            if coord + 1 < size {
-                visit(p + stride);
-            } else if wrap {
-                visit(p - (size - 1) * stride);
+        } else {
+            let mut axis = |coord: usize, size: usize, stride: usize, wrap: bool| {
+                if coord > 0 {
+                    visit(p - stride);
+                } else if wrap {
+                    visit(p + (size - 1) * stride);
+                }
+                if coord + 1 < size {
+                    visit(p + stride);
+                } else if wrap {
+                    visit(p - (size - 1) * stride);
+                }
+            };
+            axis(x, w, 1, periodic[shape.len() - 1]);
+            axis(y, h, w, periodic[shape.len() - 2]);
+            if shape.len() == 3 {
+                axis(row / h, shape[0], h * w, periodic[0]);
             }
-            stride *= size;
         }
         // Upstream provisional IDs follow flat pixel order.
-        adjacent.sort_unstable_by_key(|&i| nodes[i].first);
-        adjacent.dedup();
+        if adjacent.len() > 1 {
+            adjacent.sort_unstable_by_key(|&i| nodes[i].first);
+            adjacent.dedup();
+        }
         absorb.clear();
         if adjacent.len() > 1 {
             adjacent.retain(|&i| {
@@ -214,8 +288,10 @@ fn process(
             nodes[target].smallest = nodes[target].smallest.min(nodes[i].smallest);
             nodes[target].count += nodes[i].count;
             nodes[i].count = 0;
-            let pixels = std::mem::take(&mut nodes[i].pixels);
-            nodes[target].pixels.extend(pixels);
+            if retain {
+                let pixels = std::mem::take(&mut nodes[i].pixels);
+                nodes[target].pixels.extend(pixels);
+            }
             if nodes[i].peak >= nodes[target].peak {
                 nodes[target].peak = nodes[i].peak;
             }
@@ -225,6 +301,13 @@ fn process(
         }
     }
 
+    if !finalize {
+        return Ok(Forest {
+            nodes,
+            links,
+            redirect,
+        });
+    }
     for (id, n) in nodes.iter_mut().enumerate() {
         if links[id] == id && n.children.is_empty() && !significant(n, n.low) {
             n.count = 0;
@@ -255,7 +338,11 @@ fn process(
             }
         }
     }
-    Ok(nodes)
+    Ok(Forest {
+        nodes,
+        links,
+        redirect,
+    })
 }
 
 // K-way merge sorted runs without concatenating the active pixels in memory.

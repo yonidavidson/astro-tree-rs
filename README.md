@@ -31,6 +31,6 @@ Use `build` for compact trees or [`compute`](guide/#python-compatibility) for th
 
 On one HI4PI cube with 10.1 million voxels, the full workflow took **0.43 s with four workers versus 10.50 s with astrodendro**. All 431 structures matched. The measurement includes reading FITS, building the tree, computing centroids and saving compressed HDF5.
 
-These are v0.4 medians over three runs per implementation. Results depend on data density, thresholds and hardware. [See measurements and reproduce them](validation/).
+These are v0.4 medians over three runs per implementation. Results depend on data density, thresholds and hardware. [See measurements, including the 0.7 survey tests](validation/).
 
 [Large files](guide/#larger-files) · [Physical catalogs](guide/#physical-catalogs) · [Interactive viewer](guide/#interactive-viewer) · [Release files](https://github.com/yonidavidson/astro-tree-rs/releases) · [License](LICENSE)

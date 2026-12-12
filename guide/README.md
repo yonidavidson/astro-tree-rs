@@ -5,7 +5,7 @@ sources and explore their hierarchy in Python. The Rust engine supports
 standalone analysis and [astrodendro](https://github.com/dendrograms/astrodendro)
 compatibility. [Watch the film and compare timings](https://yonidavidson.github.io/astro-tree-rs/).
 
-## Install 0.6.0
+## Install
 
 Install from [PyPI](https://pypi.org/project/astro-tree-rs/) in a fresh
 Python 3.12 environment. Pip selects the wheel for your platform.
@@ -19,8 +19,8 @@ python -m pip install astro-tree-rs
 astro-tree --help
 ```
 
-For reproducibility, pin `astro-tree-rs==0.6.0`. You can also
-[download the release wheels and checksums](https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.6.0).
+For reproducibility, pin the exact version you tested. You can also
+[download the release wheels and checksums](https://github.com/yonidavidson/astro-tree-rs/releases).
 
 | System | Wheel platform |
 |---|---|
@@ -46,7 +46,7 @@ local wheel with the same engine and a `+standalone` version suffix.
 ```sh
 python -m pip install "maturin>=1.7,<2"
 python tools/standalone.py
-python -m pip install --find-links target/standalone "astro-tree-rs==0.6.0+standalone"
+python -m pip install --find-links target/standalone "astro-tree-rs==0.7.0+standalone"
 ```
 
 Use the compact API or floating-point CLI below. The compatibility API,
@@ -158,8 +158,8 @@ print(tree.leaves[0].get_peak())
   Memory still scales with input and selected pixels. Rust transfers pixel buffers into NumPy, avoiding Python coordinate
   tuples for every selected pixel. The Rust owner map
   costs four bytes per voxel. Fewer than 2³²−1 pixels may be selected.
-  Large survey mosaics, distributed arrays and out-of-core processing
-  have not been validated.
+  For large mosaics, use the compact `build` API with scratch space. Distributed input arrays
+  are unsupported by `compute`.
 
 ## Run on an observation
 
@@ -203,7 +203,8 @@ The permutation needs one in-memory index per selected pixel.
 | `--tie-order` | Behavior with scratch space |
 |---|---|
 | `numpy` | Follow the installed NumPy sort order, including ties. |
-| `auto` | Merge sorted blocks, retry with NumPy if any selected values tie. Budget for the full permutation on retry. |
+| `mapped` | Use the installed NumPy quicksort with a file-backed index array. Preserves tied order. Requires scratch. |
+| `auto` | Merge sorted blocks and retry with mapped ordering if any selected values tie. |
 | `checked` | Merge sorted blocks and reject ties before publishing a tree. Use this when the permutation would exceed RAM. |
 | `flat` | Resolve ties by descending flat index. This can change assignments relative to astrodendro. |
 
@@ -214,20 +215,56 @@ the number of structures. Use `--compression none` for raw HDF5.
 
 ### Parallel growth
 
-For NumPy ordering, the engine looks for boundaries along the first
-array axis where no selected face neighbours connect the two sides.
-It can grow up to eight independent slabs with at least 32,768
-selected pixels per worker on average. Each uses the global ordering.
-The final labels follow the same minimum-pixel ranking as serial growth.
-Check `tree.growth_partitions` after calling `build`. A value of one
-means serial growth. First-axis periodicity, connected inputs and the
-external merge path use one growth partition. This runtime diagnostic
-is absent from saved files and returns `None` after loading.
+The engine seeks up to eight independent slabs on the first axis, with
+at least 32,768 selected pixels per worker on average. If two slabs touch,
+the first possible connection is the brightest boundary edge, measured by
+the lower of its two endpoint intensities. The engine can grow all pixels
+strictly brighter than that level independently. It joins the partial
+trees before processing the boundary level and all its ties in global order.
+This preserves pruning decisions and label IDs. For early connections,
+first-axis periodicity, small inputs or external merges, growth stays serial.
+Inspect `tree.growth_partitions` immediately after construction.
 
-Run `python tools/scale.py` to check disk-backed construction and
-catalogs on a 1 GiB synthetic cube with two sources spanning multiple
-sort blocks. Allow 2 GiB of temporary disk space. This sparse test
-checks labeling and moments. Dense data can use much more memory.
+For memory pressure from tied values use `--scratch DIR --tie-order mapped`.
+On 64-bit systems this adds eight disk bytes per selected voxel for
+indices. Mapped pages may remain resident. This avoids a full anonymous
+index array, but does not limit total process memory. Nodes, output
+metadata and catalog tables still grow with structure count. Use an
+uncompressed floating-point FITS file. On disks with slow random access
+the default order can be substantially faster.
+
+## Optional analysis tools
+
+The following additions target 0.7. Install the source checkout with
+`python -m pip install ".[distributed,opencl]"` for both optional backends.
+
+* `as_astrodendro(tree)` rebuilds an upstream object from compact labels
+  without repeating tree growth. It supports upstream pruning, plotting
+  and analysis. The labels and WCS are copied. Pixel data are shared.
+  Coordinate order and peak selection among ties can differ. Use
+  `compute` for custom callbacks during construction.
+* `distributed_catalog(tree, client, block_pixels=2097152)` sends numeric
+  blocks to a Dask distributed client. Each worker needs this wheel and
+  compatible NumPy versions. Reductions merge local moments in pairs
+  before a final subtree reduction on the client. Block data travel over
+  the network. This distributes catalog work on a completed tree.
+* `project(tree)` sums labeled voxel intensities along axis zero.
+  `project(tree, backend="opencl")` requires a double-precision OpenCL GPU.
+  Pass a PyOpenCL queue to select a device. The kernel was checked on a
+  CPU OpenCL runtime. GPU throughput and driver compatibility need testing.
+  Output is a sum in input units. Multiply by channel width if appropriate.
+
+```python
+from astro_tree_rs import as_astrodendro, distributed_catalog, project
+from distributed import Client
+
+# Use a cube for this example. In a script put Client startup inside main.
+with Client(n_workers=2, threads_per_worker=1) as client:
+    table = distributed_catalog(tree, client)
+image = project(tree)
+upstream = as_astrodendro(tree)
+upstream.prune(min_npix=50)
+```
 
 ## Evidence and reproduction
 
@@ -319,7 +356,7 @@ From the source checkout with Rust installed, run:
 
 ```sh
 python -m pip install '.[test]' PyQt6
-ASTRO_TREE_CASES=10000 python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py test_growth.py
+ASTRO_TREE_CASES=10000 python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py test_growth.py test_parallel.py
 QT_QPA_PLATFORM=offscreen python tools/test_upstream.py
 python benchmark.py
 python compare.py

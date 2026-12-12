@@ -175,3 +175,42 @@ class Dendrogram(_Upstream):
     """Use the accelerated constructor with astrodendro's existing API."""
 
     compute = staticmethod(compute)
+
+
+def as_astrodendro(compact):
+    """Create an independently prunable upstream object without recomputing growth."""
+    from copy import deepcopy
+    tree = Dendrogram()
+    tree.data = compact.data
+    tree.n_dim = compact.data.ndim
+    tree.params = dict(compact.params)
+    tree.wcs = deepcopy(compact.wcs)
+    tree.index_map = np.array(compact.index_map, dtype=np.int32, copy=True)
+    tree.compute_backend = "compact"
+    labels = tree.index_map.ravel()
+    active = np.flatnonzero(labels >= 0)
+    order = active[np.argsort(labels[active], kind="stable")]
+    counts = np.bincount(labels[active], minlength=len(compact))
+    if len(counts) != len(compact) or not np.all(counts):
+        raise ValueError("inconsistent compact labels")
+    offsets = np.cumsum(np.r_[0, counts])
+    objects, groups = {}, {}
+    data = tree.data.ravel()
+    for i, children in compact.children.items():
+        pixels = order[offsets[i]:offsets[i+1]]
+        groups[i] = pixels
+        values = data[pixels]
+        node = Structure(np.unravel_index(pixels[0], tree.data.shape), values[0],
+                         children=[objects[c] for c in children], idx=i, dendrogram=tree)
+        node._indices = _Packed(pixels, tree.data.shape)
+        node._values = _Packed(values)
+        node._vmin, node._vmax = values.min(), values.max()
+        objects[i] = node
+    tree.trunk = [objects[i] for i in compact.roots]
+    for item in tree.trunk:
+        item._level = 0
+    tree._structures_dict = {i: objects[i] for i in range(len(objects))}
+    index = _Index(tree, groups)
+    for node in objects.values():
+        node._tree_index = index
+    return tree
