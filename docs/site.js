@@ -17,7 +17,10 @@ const cases = [
 ];
 const el = id=>document.getElementById(id);
 const group = document.querySelector('.cases');
+const picker=el('case-picker');
+picker.onchange=()=>show(Number(picker.value));
 function show(i){
+  picker.value=String(i);
   const [,old,time,ratio,n]=cases[i];
   [...group.children].forEach((btn,j)=>btn.setAttribute('aria-pressed',i===Number(btn.dataset.index)));
   el('speed').textContent=ratio+'×';
@@ -41,6 +44,7 @@ cases.forEach(([name],i)=>{
   if (i>=7) group.prepend(btn); else group.append(btn);
 });
 
+for(const btn of group.children) picker.add(new Option(btn.textContent, btn.dataset.index));
 show(10);
 
 const shells = ['Linux / macOS', 'Windows PowerShell'];
@@ -58,3 +62,23 @@ astro-tree --help`;
   el('platforms').append(button);
 });
 el('platforms').firstElementChild.click();
+
+for (const block of document.querySelectorAll('pre')) {
+  const button = document.createElement('button');
+  button.className='copy';
+  button.textContent='Copy code';
+  button.setAttribute('aria-live','polite');
+  button.onclick=async()=>{
+    const code=block.querySelector('code');
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent='Copied';
+    } catch {
+      const selection=window.getSelection();
+      selection.selectAllChildren(code);
+      button.textContent='Selected';
+    }
+    setTimeout(()=>button.textContent='Copy code',1800);
+  };
+  block.prepend(button);
+}
