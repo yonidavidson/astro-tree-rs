@@ -79,9 +79,9 @@ def frame(t):
     return im
 
 if __name__=='__main__':
-    frame(.43).save('docs/poster.jpg',quality=94)
+    frame(.43).save('legacy-poster.jpg',quality=94)
     if '--still' not in sys.argv:
-        cmd = 'ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s 1200x900 -r 24 -i - -an -c:v libx264 -threads 3 -crf 17 -preset fast -pix_fmt yuv420p -movflags +faststart docs/structure.mp4'
+        cmd = 'ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s 1200x900 -r 24 -i - -an -c:v libx264 -threads 3 -crf 17 -preset fast -pix_fmt yuv420p -movflags +faststart legacy-structure.mp4'
         with subprocess.Popen(cmd.split(),stdin=subprocess.PIPE) as enc:
             for j in range(336):
                 enc.stdin.write(frame(j/336).tobytes())

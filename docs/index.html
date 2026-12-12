@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>astro-tree-rs · Astronomical dendrograms in Rust</title>
 <meta name="description" content="Follow intensity peaks into a dendrogram and compare Rust and Python runtimes on three observations and six regression cases.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=film06">
 </head>
 <body>
 <header><a class="brand" href="#top"><svg width="33" height="33" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 31V22H5V10M17 22H26V15H18V5M26 15H31V9"/><g fill="#ffa965" stroke="none"><circle cx="5" cy="8" r="3"/><circle cx="18" cy="4" r="3"/><circle cx="31" cy="7" r="3"/></g></svg>astro-tree-rs</a>
@@ -14,11 +14,23 @@
 <section class="hero">
 <div class="intro"><small>RUST + PYTHON &nbsp; / &nbsp; 0.6.0</small>
 <h1>From peaks<br>to <em>branches.</em></h1>
-<p>Trace the structure of interstellar clouds in astronomical images and data cubes. Build an astrodendro tree in Rust and explore it in Python.</p>
+<p>Explore how gas clouds break into smaller structures. We used AI to port tree construction to Rust, keeping the analysis in Python. On one hydrogen survey cube, the full workflow ran <b>24.7× faster</b>.</p>
 <a class="cta" href="#start">Get started <span>→</span></a><a class="secondary" href="#bench">See timings ↓</a></div>
-<figure>
-<video muted loop playsinline controls preload="metadata" poster="poster.jpg" aria-label="A rotating intensity map resolves into a tree of linked peaks" aria-describedby="caption" src="structure.mp4"></video>
-<figcaption id="caption"><b>01 / 2d.fits</b> &nbsp; Height shows intensity. Gold markers follow the peaks into the largest tree. Each junction shows where two regions merge.</figcaption>
+<figure id="film">
+<div class="player">
+<video playsinline controls preload="metadata" poster="poster.jpg?v=film06" aria-label="Where does one cloud end? A narrated look at the AI-assisted Rust port" aria-describedby="caption" src="structure.mp4?v=film06">
+<track kind="captions" label="English" srclang="en" src="structure.vtt">
+</video>
+<button id="watch" hidden><span aria-hidden="true"></span> Play with sound <time datetime="PT58S">0:58</time></button>
+</div>
+<figcaption id="caption">Follow two peaks in L1448 into a single branch, then watch Python and Rust process the same hydrogen survey data.</figcaption>
+<details class="transcript"><summary>Transcript and data sources</summary>
+<p>Where does one cloud of gas end, and another begin? In this radio observation, bright peaks look like separate islands. Lower the threshold, and they connect. Astronomers trace those connections to study how gas gathers in regions where stars form.</p>
+<p>We used AI to port the tree-building algorithm to Rust. Researchers still work in Python.</p>
+<p>We tested it on ten million measurements of hydrogen. From reading the data, to finding the centers, to saving the tree. Astrodendro took ten and a half seconds. Our Rust-powered workflow finished in under half a second. But did it find the same structures? All 431 structures matched.</p>
+<p>Now you can change the cutoff, rerun the analysis, and see which peaks survive. Explore your own data with astro-tree-rs.</p>
+<p>The 3D views show sky position and spectral velocity. Color and particles visualize radio intensity. In L1448, changing the cutoff from 1.0 to 1.3 to 1.6 gives 73, 61 and 47 peaks. The HI4PI comparison uses the measured v0.4 workflow. <a href="#bench">Benchmark details</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/tree/main/tools/film">Sources and synthetic voice credits</a></p>
+</details>
 </figure></section>
 <section id="bench">
 <small>01 &nbsp; / &nbsp; PERFORMANCE</small>
@@ -43,7 +55,7 @@
 <p><a href="https://pypi.org/project/astro-tree-rs/">PyPI</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.6.0">Wheels and checksums</a> · <a href="https://github.com/yonidavidson/astro-tree-rs#install-060">Source build</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/examples/first-tree.ipynb">Jupyter tutorial</a></p>
 <p><a href="https://github.com/yonidavidson/astro-tree-rs#physical-catalogs">Measure flux and angular sizes</a> or <a href="https://github.com/yonidavidson/astro-tree-rs#interactive-viewer">explore a cube interactively</a>.</p>
 <p>New in 0.6 · <a href="https://github.com/yonidavidson/astro-tree-rs#parallel-growth">Grow independent regions in parallel</a> and <a href="https://github.com/yonidavidson/astro-tree-rs#larger-files">control memory use when intensities tie</a>.</p>
-<p>Run this Python example to reproduce the tree shown in the film.</p>
+<p>Try a small image bundled with astrodendro before working with the L1448 cube from the film.</p>
 <pre><code>from importlib.resources import files
 from astropy.io import fits
 from astro_tree_rs import compute
@@ -56,6 +68,6 @@ print(len(tree))  # 37 structures</code></pre>
 astro-tree l1448_13co.fits tree.h5 --min-value 1 --min-delta 0.3 --min-npix 20 --verify --workers 4 --catalog cloud.ecsv</code></pre>
 <p>Rust handles 2D and 3D floating-point arrays with standard or periodic boundaries. Custom callbacks and other unsupported options use <a href="https://github.com/dendrograms/astrodendro">astrodendro</a>. With <code>compute</code>, inspect <code>tree.compute_backend</code> to confirm. See <a href="https://github.com/yonidavidson/astro-tree-rs#larger-files">disk-backed processing for larger inputs</a>. <a href="https://github.com/yonidavidson/astro-tree-rs#evidence-and-reproduction">Read the validation results</a></p></section>
 </main>
-<footer><a href="#top">astro-tree-rs ↑</a><a href="structure.mp4" download>Download film · MP4 ↓</a></footer>
-<script src="site.js"></script>
+<footer><a href="#top">astro-tree-rs ↑</a><a href="structure.mp4?v=film06" download>Download film · MP4 ↓</a></footer>
+<script src="site.js?v=film06"></script>
 </body></html>

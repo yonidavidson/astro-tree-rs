@@ -31,9 +31,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(Path(_
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         assert page.evaluate('[...document.querySelectorAll("pre")].every(x=>x.scrollWidth <= x.clientWidth+1)')
         assert page.locator("video").bounding_box()["width"] <= width
-        if width == 360:
-            page.evaluate("document.querySelector('video').play()")
+        if width in (360, 1440):
+            page.locator("#watch").click()
             page.wait_for_function("document.querySelector('video').currentTime > 0.1")
+            assert page.evaluate("!document.querySelector('video').muted && document.querySelector('video').controls")
+            page.evaluate("document.querySelector('video').textTracks[0].mode='showing'")
+            page.wait_for_function("document.querySelector('video').textTracks[0].cues?.length > 10")
             page.evaluate("document.querySelector('video').pause()")
         if width <= 600:
             page.select_option("#case-picker", label="Separate regions")

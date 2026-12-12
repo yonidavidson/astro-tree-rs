@@ -1,0 +1,55 @@
+WEBVTT
+
+00:00:00.720 --> 00:00:03.579
+Where does one cloud of gas end, and another begin?
+
+00:00:04.420 --> 00:00:06.276
+In this radio observation, bright
+
+00:00:06.276 --> 00:00:08.132
+peaks look like separate islands.
+
+00:00:08.620 --> 00:00:10.668
+Lower the threshold, and they connect.
+
+00:00:11.340 --> 00:00:14.103
+Astronomers trace those connections to study how
+
+00:00:14.103 --> 00:00:16.865
+gas gathers in regions where stars form.
+
+00:00:17.650 --> 00:00:21.021
+We used AI to port the tree-building algorithm to Rust.
+
+00:00:22.060 --> 00:00:23.852
+Researchers still work in Python.
+
+00:00:24.820 --> 00:00:27.152
+We tested it on ten million measurements
+
+00:00:27.152 --> 00:00:29.485
+of hydrogen. From reading the data, to
+
+00:00:29.485 --> 00:00:31.817
+finding the centers, to saving the tree.
+
+00:00:32.850 --> 00:00:35.239
+astrodendro took ten and a half seconds.
+
+00:00:36.050 --> 00:00:39.015
+Our Rust-powered workflow finished in under half a second.
+
+00:00:40.120 --> 00:00:41.955
+But did it find the same structures?
+
+00:00:43.450 --> 00:00:46.223
+All 431 structures matched.
+
+00:00:47.120 --> 00:00:49.339
+Now you can change the cutoff, rerun
+
+00:00:49.339 --> 00:00:51.557
+the analysis, and see which peaks survive.
+
+00:00:53.200 --> 00:00:55.867
+Explore your own data with astro-tree-rs.

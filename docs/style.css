@@ -86,3 +86,13 @@ header,main,footer{overflow-wrap:anywhere}
   video{max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){#fast{transition:none}}
+
+.player{position:relative;overflow:hidden;border-radius:12px;border:1px solid #253649;background:#040814}
+#watch{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);white-space:nowrap;font:600 clamp(13px,1.15vw,17px) system-ui;border:1px solid #cce7fa88;background:#06101aee;color:white;border-radius:30px;padding:13px 18px;box-shadow:0 6px 28px #0006}
+#watch:hover,#watch:focus-visible{border-color:var(--gold);background:#112334}
+#watch span{display:inline-block;border-left:11px solid var(--gold);border-top:7px solid transparent;border-bottom:7px solid transparent;margin:0 9px -1px 0}
+#watch time{font-weight:400;color:var(--blue);margin-left:9px}
+.intro b{color:var(--blue)}
+.transcript{margin:7px 8px 0;font-size:13px}
+.transcript p{font-size:15px}
+video::cue{font:normal 90% sans-serif;background:#040816ed;color:white}

@@ -335,9 +335,11 @@ Check a representative sample against upstream before publishing science.
 
 ## Film and website
 
-Open docs/index.html locally or serve main's /docs directory with GitHub
-Pages. The film uses the 400 × 400 2d1 input. Height represents intensity.
-Gold markers track leaf peaks into the largest tree. The background stars
-are decorative. Install Pillow, SciPy and FFmpeg with libx264 and run
-`python tools/render.py` to regenerate the MP4 and poster.
+[Watch the narrated film](https://yonidavidson.github.io/astro-tree-rs/#film)
+or [download the MP4](https://yonidavidson.github.io/astro-tree-rs/structure.mp4).
+Follow two peaks in the L1448 molecular cloud, see how AI helped port the
+tree algorithm to Rust and compare measured runtimes on HI4PI.
+The site includes English captions and a transcript. See the
+[film sources and rendering instructions](tools/film) for the data,
+synthetic voice and original score. GitHub Pages serves the docs folder.
 See [LICENSE](LICENSE) for upstream credits.

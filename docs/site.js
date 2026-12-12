@@ -1,6 +1,16 @@
 const film = document.querySelector('video');
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData) {
-  film.play().catch(()=>{ /* Native controls remain available. */ });
+const watch = document.getElementById('watch');
+if (watch) {
+  const preview = () => { film.controls = false; watch.hidden = false; };
+  watch.addEventListener('click', async () => {
+    film.muted = false;
+    if (film.ended) film.currentTime = 0;
+    try { await film.play(); film.focus(); }
+    catch { film.controls = true; watch.hidden = true; }
+  });
+  film.addEventListener('play', () => { watch.hidden = true; film.controls = true; });
+  film.addEventListener('ended', preview);
+  preview();
 }
 const cases = [
   ["2D / 1", 77.5, 1.18, 65.89, 37],
