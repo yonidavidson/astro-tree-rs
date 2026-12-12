@@ -1,4 +1,5 @@
 """Rust-backed construction of astrodendro 0.3.1 trees."""
+from collections.abc import Sequence
 from operator import index as integer
 import numpy as np
 from astrodendro import Dendrogram as _Upstream, periodic_neighbours as _periodic
@@ -69,10 +70,17 @@ def compute(data, min_value="min", min_delta=0, min_npix=0,
     objects = {}
     labels = np.full(data.size, -1, np.int32)
     for key, pixels, children in groups:
-        coords = list(zip(*np.unravel_index(pixels, data.shape)))
-        objects[key] = Structure(coords, list(flat[pixels]),
-                                 children=[objects[i] for i in children],
-                                 idx=pixels[0], dendrogram=tree)
+        # Native Vec<usize> ownership transfers to NumPy. The sign bit is
+        # always clear because array sizes are bounded by Py_ssize_t.
+        pixels = pixels.view(np.intp)
+        values = flat[pixels]
+        node = Structure(np.unravel_index(pixels.min(), data.shape), values[0],
+                         children=[objects[i] for i in children],
+                         idx=int(pixels[0]), dendrogram=tree)
+        node._indices = _Packed(pixels, data.shape)
+        node._values = _Packed(values)
+        node._vmin, node._vmax = values.min(), values.max()
+        objects[key] = node
     tree.trunk = sorted((s for s in objects.values() if s.parent is None),
                         key=lambda s: s.idx)
     for root in tree.trunk:
@@ -81,13 +89,54 @@ def compute(data, min_value="min", min_delta=0, min_npix=0,
     for i, s in enumerate(sorted(objects.values(), key=lambda s: s.smallest_index)):
         s.idx = i
         tree._structures_dict[i] = s
-    for key, pixels, _ in groups:
-        labels[pixels] = objects[key].idx
+    for node in objects.values():
+        labels[node._indices.array] = node.idx
     tree.index_map = labels.reshape(data.shape)
-    index = _Index(tree, {objects[k].idx: p for k, p, _ in groups})
+    index = _Index(tree, {s.idx: s._indices.array for s in objects.values()})
     for s in objects.values():
         s._tree_index = index
     return tree
+
+
+class _Packed(Sequence):
+    """Array-backed storage for astrodendro's private pixel lists.
+
+    Upstream peak lookup uses values.index followed by coordinate lookup.
+    Pruning mutates the lists via extend. Only materialize them on mutation.
+    """
+
+    def __init__(self, array, shape=None):
+        self.array = array
+        self.shape = shape
+
+    def __len__(self):
+        return len(self.array)
+
+    def __getitem__(self, i):
+        item = self.array[i]
+        if self.shape is None:
+            return item
+        if isinstance(i, slice):
+            return list(zip(*np.unravel_index(item, self.shape)))
+        return np.unravel_index(item, self.shape)
+
+    def index(self, value, start=0, stop=None):
+        if self.shape is not None or isinstance(self.array, list):
+            return super().index(value, start, stop)
+        lo, hi, _ = slice(start, stop).indices(len(self))
+        hits = np.flatnonzero(self.array[lo:hi] == value)
+        if not hits.size:
+            raise ValueError("value not found")
+        return lo + int(hits[0])
+
+    def extend(self, items):
+        if not isinstance(self.array, list):
+            self.array = list(self)
+            self.shape = None
+        self.array.extend(items)
+
+    def append(self, item):
+        self.extend([item])
 
 
 class _Index:
@@ -100,15 +149,17 @@ class _Index:
         self.count = {}
         self.total = {}
         pixels = []
+        pos = 0
         for s in order:
-            self.offset[s.idx] = len(pixels)
+            self.offset[s.idx] = pos
             self.count[s.idx] = len(groups[s.idx])
-            pixels.extend(groups[s.idx])
+            pos += self.count[s.idx]
+            pixels.append(groups[s.idx])
         for s in reversed(order):
             self.total[s.idx] = self.count[s.idx] + sum(
                 self.total[c.idx] for c in s.children)
-        self.coords = np.unravel_index(np.asarray(pixels, dtype=np.intp),
-                                       tree.data.shape)
+        flat = np.concatenate(pixels) if pixels else np.empty(0, dtype=np.intp)
+        self.coords = np.unravel_index(flat, tree.data.shape)
 
     def indices(self, sid, subtree=True):
         start = self.offset[sid]

@@ -1,4 +1,4 @@
-use numpy::PyReadonlyArray1;
+use numpy::{PyArray1, PyReadonlyArray1};
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 struct Node {
@@ -20,6 +20,7 @@ fn root(mut i: usize, links: &mut [usize]) -> usize {
 
 #[pyfunction]
 fn grow(
+    py: Python<'_>,
     data: PyReadonlyArray1<f64>,
     order: PyReadonlyArray1<i64>,
     shape: Vec<usize>,
@@ -27,7 +28,7 @@ fn grow(
     delta: f64,
     single: bool,
     periodic: Vec<bool>,
-) -> PyResult<Vec<(usize, Vec<usize>, Vec<usize>)>> {
+) -> PyResult<Vec<(usize, Py<PyArray1<usize>>, Vec<usize>)>> {
     let x = data.as_slice()?;
     let order = order.as_slice()?;
     let size = shape
@@ -143,7 +144,11 @@ fn grow(
             {
                 None
             } else {
-                Some((id, node.pixels, node.children))
+                Some((
+                    id,
+                    PyArray1::from_vec(py, node.pixels).unbind(),
+                    node.children,
+                ))
             }
         })
         .collect())

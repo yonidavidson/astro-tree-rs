@@ -50,11 +50,23 @@ class Usage(unittest.TestCase):
                 out = Path(directory)/("tree."+ext)
                 args = [str(source), str(out), "--min-value", "0", "--min-npix", "5", "--verify"]
                 main(args)
-                restored = Dendrogram.load_from(str(out))
+                # Windows cannot remove an open FITS memory map on cleanup.
+                with fits.conf.set_temp("use_memmap", False):
+                    restored = Dendrogram.load_from(str(out))
                 np.testing.assert_array_equal(restored.index_map, expected.index_map)
                 np.testing.assert_allclose(restored.wcs.wcs.crval, w.wcs.crval)
                 with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                     main(args)
+
+    def test_pruning_packed_arrays(self):
+        data = np.random.default_rng(14).normal(size=(40, 45))
+        tree = compute(data, 0, backend="rust")
+        tree.prune(min_npix=6)
+        reference = upstream.Dendrogram.compute(data, 0)
+        reference.prune(min_npix=6)
+        verify(tree, reference)
+        for s in tree:
+            np.testing.assert_array_equal(np.sort(s.values()), np.sort(reference[s.idx].values()))
 
     def test_catalog(self):
         rng = np.random.default_rng(5)

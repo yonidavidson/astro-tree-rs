@@ -11,8 +11,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - uses: PyO3/maturin-action@v1
@@ -28,8 +28,32 @@ jobs:
           astro-tree --help
       - run: python -m pytest -q test_tree.py test_usage.py
       - run: python tools/test_upstream.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: wheels-${{ matrix.os }}
           path: wheelhouse/*.whl
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wheels-*
+          path: dist
+          merge-multiple: true
+      - name: Publish only the four tested wheels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          test "$(ls *.whl | wc -l)" -eq 4
+          sha256sum *.whl > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "astro-tree-rs $GITHUB_REF_NAME" \
+            --notes "Download the wheel matching your platform and install with python -m pip install PATH_TO_WHEEL. Tested on CPython 3.12. See https://yonidavidson.github.io/astro-tree-rs/#start for validation and limitations." \
+            *.whl SHA256SUMS
