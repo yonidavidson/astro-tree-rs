@@ -1,17 +1,20 @@
-const film = document.querySelector('video');
-const watch = document.getElementById('watch');
-if (watch) {
-  const preview = () => { film.controls = false; watch.hidden = false; };
-  watch.addEventListener('click', async () => {
-    film.muted = false;
-    if (film.ended) film.currentTime = 0;
-    try { await film.play(); film.focus(); }
-    catch { film.controls = true; watch.hidden = true; }
-  });
-  film.addEventListener('play', () => { watch.hidden = true; film.controls = true; });
-  film.addEventListener('ended', preview);
-  preview();
-}
+const film=document.querySelector("video");
+const cinema=document.getElementById("cinema");
+const watch=document.getElementById("watch");
+watch.addEventListener("click", event=>{
+  if (!cinema.showModal) return;
+  event.preventDefault();
+  cinema.showModal();
+  film.muted=false;
+  film.play().catch(()=>film.focus());
+});
+document.getElementById("close").onclick=()=>cinema.close();
+cinema.addEventListener("click",e=>{if(e.target===cinema) cinema.close();});
+cinema.addEventListener("close",()=>{
+  film.pause();
+  film.currentTime=0;
+  watch.focus({preventScroll:true});
+});
 const cases = [
   ["2D / 1", 77.5, 1.18, 65.89, 37],
   ["2D / 2", 79.38, 5.72, 13.88, 530],
@@ -29,38 +32,30 @@ const cases = [
   ["Connected HI4PI", 86.81, 81.89, 1.06, 431]
 ];
 const el = id=>document.getElementById(id);
-const group = document.querySelector('.cases');
+
 const picker=el('case-picker');
 picker.onchange=()=>show(Number(picker.value));
+function format(t){return t>=1000?(t/1000).toFixed(2)+' s':t.toFixed(2)+' ms'}
 function show(i){
   picker.value=String(i);
   const [,old,time,ratio,n]=cases[i];
-  [...group.children].forEach((btn,j)=>btn.setAttribute('aria-pressed',i===Number(btn.dataset.index)));
   el('speed').textContent=ratio+'×';
   el('note').textContent='speedup · '+n+' structures';
   el('candidate').textContent=i>=12?'v0.6 · 4 workers':'astro-tree-rs';
   el('label').textContent=i>=12?'v0.6 · 1 worker':i===6?'Python + sparse index':'astrodendro 0.3.1';
-  el('old').textContent=old.toFixed(2)+' ms';
-  el('new').textContent=time.toFixed(2)+' ms';
+  el('old').textContent=format(old);
+  el('new').textContent=format(time);
   el('fast').style.width=(100*time/old)+'%';
   el('params').textContent=i===13?'HI4PI · connected across candidate cuts · one growth partition':
     i===12?'Synthetic 128³ cube · four separated regions · construction only':
-    i===11?'F435W · 10,500 × 10,500 · construction only · one run':i===10?'HI4PI · FITS to centroid catalog and HDF5 tree':
+    i===11?'F435W · 10,500 × 10,500 · construction only · one run':i===10?'HI4PI · 10.1 million voxels · FITS to catalog and HDF5 · 4 workers':
     i===9?'450 × 150 × 150 · minimum 1 K · delta 0.5 · 20 pixels':
     i===8?'1530 × 1719 · minimum 3 MJy/sr · delta 0.5 · 20 pixels':
     i===7?'53 × 105 × 105 · minimum 1 · delta 0.3 · 20 pixels':i===6?'80 × 96 × 96 · minimum 0.5 · delta 1 · 20 pixels':
     (i<3?'400 × 400 · minimum 2.5':'51 × 51 × 51 · minimum 4.5')+
     [' · 20 pixels',' · no extra pruning',' · delta 1'][i%3];
 }
-cases.forEach(([name],i)=>{
-  const btn=document.createElement('button');
-  btn.textContent=name;
-  btn.dataset.index=i;
-  btn.onclick=()=>show(i);
-  if (i>=7) group.prepend(btn); else group.append(btn);
-});
-
-for(const btn of group.children) picker.add(new Option(btn.textContent, btn.dataset.index));
+for(const i of [10,11,9,8,7,12,13,6,0,1,2,3,4,5]) picker.add(new Option(cases[i][0], i));
 show(10);
 
 const shells = ['Linux / macOS', 'Windows PowerShell'];
