@@ -75,3 +75,39 @@ def test_wrapped_cross_term():
     tab = catalog(tree, block_pixels=11)
     expected = np.cov([[8,9,8,9], [7,7,8,8]], aweights=[1,2,3,4], ddof=0)
     assert tab['xy_cov'][0] == pytest.approx(expected[0,1])
+
+
+def test_viewer():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.backend_bases import MouseEvent
+    from astro_tree_rs import view
+    x = np.array([[[2.,1.,3.], [0.,0.,0.]], [[4.,1.,5.], [0.,0.,0.]]])
+    fig = view(build(x, 0), channel=0)
+    sky = fig.axes[0]
+    fig.canvas.draw()
+    px, py = sky.transData.transform((0,0))
+    for name, button, step in [('button_press_event',1,0), ('scroll_event','up',1)]:
+        event = MouseEvent(name, fig.canvas, px, py, button=button, step=step)
+        fig.canvas.callbacks.process(name, event)
+    assert "Channel 1" in sky.get_title()
+    assert sky.images[1].get_alpha()[0,0] > 0
+    plt.close(fig)
+
+
+def test_physical_cli(tmp_path):
+    from astropy.io import fits
+    from astropy.table import Table
+    from astro_tree_rs.cli import main
+    source, dst, path = [tmp_path/name for name in ("sky.fits", "tree.h5", "sky.ecsv")]
+    fits.writeto(source, np.ones((5, 6, 7)))
+    args = [str(source), str(dst), "--catalog", str(path), "--min-value", "0",
+            "--data-unit", "Jy/beam", "--spatial-scale", "1arcsec", "--velocity-scale", "1km/s"]
+    with pytest.raises(SystemExit):
+        main(args)
+    assert not dst.exists() and not path.exists()
+    main(args + ["--beam-major", "4arcsec", "--beam-minor", "2arcsec"])
+    t = Table.read(path)
+    assert t["integrated_flux"].unit == u.Jy*u.km/u.s
+    assert t["flux"][0] == pytest.approx(210/(1.1331*8))

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from astropy.io import fits
 from astropy.wcs import WCS
-from . import build, catalog, Tree
+from . import build, catalog, physical_catalog, Tree
 
 
 def verify(tree, reference):
@@ -44,6 +44,11 @@ def main(argv=None):
     parser.add_argument("--workers", type=int, default=1, help="label, catalog and compression threads (1..64)")
     parser.add_argument("--compression", choices=["gzip", "none"], default="gzip", help="HDF5 only")
     parser.add_argument("--catalog", type=Path, help="new ECSV pixel statistics file")
+    parser.add_argument("--data-unit", help="physical catalog unit, e.g. Jy/beam, MJy/sr or K")
+    for name, example in [("spatial-scale", "1arcsec"), ("velocity-scale", "0.5km/s"),
+                          ("beam-major", "6arcsec"), ("beam-minor", "4arcsec"),
+                          ("frequency", "115GHz")]:
+        parser.add_argument("--" + name, help="quantity with units, e.g. " + example)
     parser.add_argument("--scratch", type=Path, help="existing directory for disk-backed construction")
     parser.add_argument("--block-pixels", type=int, default=2_097_152)
     parser.add_argument("--tie-order", choices=["numpy", "flat"], default="numpy",
@@ -51,6 +56,23 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not 1 <= args.workers <= 64 or args.block_pixels < 1:
         parser.error("use 1..64 workers and a positive block size")
+    physical = {}
+    for key in ("spatial_scale", "velocity_scale", "beam_major", "beam_minor", "frequency"):
+        if getattr(args, key) is not None:
+            from astropy.units import Quantity
+            try:
+                physical[key] = Quantity(getattr(args, key))
+            except (ValueError, TypeError) as exc:
+                parser.error(str(exc))
+    if physical or args.data_unit is not None:
+        if not (args.catalog and args.data_unit and args.spatial_scale):
+            parser.error("physical measurements need --catalog, --data-unit and --spatial-scale")
+        physical["data_unit"] = args.data_unit
+
+    def measurements(tree):
+        measure = physical_catalog if physical else catalog
+        return measure(tree, workers=args.workers, block_pixels=args.block_pixels, **physical)
+
     if args.tie_order == "flat":
         import warnings
         warnings.warn("Flat ordering can differ from astrodendro for tied intensities. "
@@ -90,12 +112,14 @@ def main(argv=None):
                 tree = compute(data, **reference_options)
                 if not len(tree):
                     parser.error("no structures survived the thresholds")
+                if args.catalog:
+                    table = measurements(tree)
                 with TemporaryDirectory(dir=args.output.parent) as directory:
                     tmp = Path(directory) / args.output.name
                     tree.save_to(str(tmp), format=fmt)
                     os.link(tmp, args.output)
                 if args.catalog:
-                    catalog(tree, workers=args.workers).write(args.catalog, format="ascii.ecsv")
+                    table.write(args.catalog, format="ascii.ecsv")
                 print(f"python | {len(tree)} structures | {len(tree.leaves)} leaves | {args.output}")
                 return
             with TemporaryDirectory(dir=args.scratch) as directory:
@@ -108,7 +132,7 @@ def main(argv=None):
                     if args.verify:
                         verify(tree, compute(data, backend="python", **reference_options))
                     if args.catalog:
-                        table = catalog(tree, workers=args.workers, block_pixels=args.block_pixels)
+                        table = measurements(tree)
                     tree.save_to(args.output, workers=args.workers, compression=args.compression)
                     if args.catalog:
                         table.write(args.catalog, format="ascii.ecsv")

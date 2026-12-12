@@ -12,7 +12,7 @@
 <nav><a href="#bench">Benchmarks</a><a href="#start">Quickstart</a><a href="https://github.com/yonidavidson/astro-tree-rs">GitHub</a></nav></header>
 <main id="top">
 <section class="hero">
-<div class="intro"><small>RUST + PYTHON &nbsp; / &nbsp; 0.4.0</small>
+<div class="intro"><small>RUST + PYTHON &nbsp; / &nbsp; 0.5.0</small>
 <h1>From peaks<br>to <em>branches.</em></h1>
 <p>Trace the structure of interstellar clouds in astronomical images and data cubes. Build an astrodendro tree in Rust and explore it in Python.</p>
 <a class="cta" href="#start">Get started <span>→</span></a><a class="secondary" href="#bench">See timings ↓</a></div>
@@ -31,16 +31,17 @@
 <div><span>astro-tree-rs</span><b id="new"></b></div><div class="bar" id="fast"></div>
 </div></div>
 <p id="params"></p>
-<details><summary>Method and limitations</summary><p>The workflow includes FITS reading, construction, centroid calculations and compressed HDF5 tree output. The workflow uses v0.4 with parallel statistics and compression. Other cases measure construction only on earlier compatibility builds. The three observations use three fresh processes per backend. For HI4PI, peak memory through construction fell from 1,003 to 154 MiB.</p>
+<details><summary>Method and limitations</summary><p>The workflow includes FITS reading, construction, centroid calculations and compressed HDF5 tree output. The workflow uses v0.4 with parallel statistics and compression. Hubble XDF uses one construction run with v0.5 and four workers on a sparse 110-million-pixel mosaic. All labels, trees and centroids matched in memory and with disk-backed processing. Remaining cases measure construction only on earlier compatibility builds. The three earlier observations use three fresh processes per backend. For HI4PI, peak memory through construction fell from 1,003 to 154 MiB.</p>
 <p>The six smaller FITS cases and synthetic cube use four alternating warm runs on AMD EPYC 9V74 with Python 3.12.14, NumPy 2.3.5 and Rust 1.88. The synthetic cube compares against Python with sparse indexing. Other cases compare against astrodendro 0.3.1. Thresholds and data density affect performance. These are individual fields, not a full survey.</p>
 <a href="https://github.com/yonidavidson/astro-tree-rs/tree/main/validation">Observation results</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/results.txt">FITS timings</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/control.txt">Sparse index comparison</a></details>
 </section>
 <section id="start"><small>02 &nbsp; / &nbsp; QUICKSTART</small>
 <h2>Build your first tree</h2>
-<p>Install from PyPI in a fresh Python 3.12 environment. Pip selects the wheel for Linux x86-64, Windows x64 or macOS on Intel and Apple Silicon.</p>
+<p>Install from PyPI in a fresh Python 3.12 environment. Pip selects the wheel for Linux x86-64 and ARM64, Windows x64 or macOS on Intel and Apple Silicon.</p>
 <div class="cases" id="platforms" role="group" aria-label="Installation shell"></div>
 <pre><code id="install"></code></pre>
-<p><a href="https://pypi.org/project/astro-tree-rs/">PyPI</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.4.0">Wheels and checksums</a> · <a href="https://github.com/yonidavidson/astro-tree-rs#install-040">Source build</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/examples/first-tree.ipynb">Jupyter tutorial</a></p>
+<p><a href="https://pypi.org/project/astro-tree-rs/">PyPI</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.5.0">Wheels and checksums</a> · <a href="https://github.com/yonidavidson/astro-tree-rs#install-050">Source build</a> · <a href="https://github.com/yonidavidson/astro-tree-rs/blob/main/examples/first-tree.ipynb">Jupyter tutorial</a></p>
+<p>New in 0.5 · <a href="https://github.com/yonidavidson/astro-tree-rs#physical-catalogs">Measure flux and angular sizes</a> or <a href="https://github.com/yonidavidson/astro-tree-rs#interactive-viewer">explore a cube interactively</a>.</p>
 <p>Run this Python example to reproduce the tree shown in the film.</p>
 <pre><code>from importlib.resources import files
 from astropy.io import fits

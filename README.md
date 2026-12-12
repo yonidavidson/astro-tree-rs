@@ -4,7 +4,7 @@ Build astronomical dendrograms from images and spectral cubes in Rust, then use
 [astrodendro](https://github.com/dendrograms/astrodendro) for analysis, plotting
 and serialization. [Watch the film and compare timings](https://yonidavidson.github.io/astro-tree-rs/).
 
-## Install 0.4.0
+## Install 0.5.0
 
 Install from [PyPI](https://pypi.org/project/astro-tree-rs/) in a fresh
 Python 3.12 environment. Pip selects the wheel for your platform.
@@ -18,12 +18,12 @@ python -m pip install astro-tree-rs
 astro-tree --help
 ```
 
-For reproducibility, pin `astro-tree-rs==0.4.0`. You can also
-[download the release wheels and checksums](https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.4.0).
+For reproducibility, pin `astro-tree-rs==0.5.0`. You can also
+[download the release wheels and checksums](https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.5.0).
 
 | System | Wheel platform |
 |---|---|
-| Linux x86-64 with glibc | manylinux x86_64 |
+| Linux x86-64 and ARM64 with glibc | manylinux x86_64 and aarch64 |
 | Windows x86-64 | win_amd64 |
 | macOS on Apple Silicon | macosx arm64 |
 | macOS on Intel | macosx x86_64 |
@@ -33,7 +33,7 @@ peak identification, plotting, validation and a FITS round trip.
 Install Jupyter in the same environment to run it.
 
 For a source build, install a current stable Rust toolchain and platform
-linker, then run `python -m pip install .` from a checkout. CI tests the four platforms above with Python 3.12. The compatibility API depends on astrodendro 0.3.1 internals.
+linker, then run `python -m pip install .` from a checkout. CI tests the five platforms above with Python 3.12 and Linux x86-64 with 3.10, 3.11 and 3.13. The compatibility API depends on astrodendro 0.3.1 internals.
 We constrain NumPy to 2.0–2.3 because NumPy 2.5.5 failed upstream position
 angle and catalog tests. The tested version is 2.3.5.
 
@@ -45,7 +45,7 @@ local wheel with the same engine and a `+standalone` version suffix.
 ```sh
 python -m pip install "maturin>=1.7,<2"
 python tools/standalone.py
-python -m pip install --find-links target/standalone "astro-tree-rs==0.4.0+standalone"
+python -m pip install --find-links target/standalone "astro-tree-rs==0.5.0+standalone"
 ```
 
 Use the compact API or floating-point CLI below. The compatibility API,
@@ -70,11 +70,59 @@ print(len(load("cloud.h5")), table[:3])
 
 Catalog rows include descendants, pixel counts, summed intensities,
 weighted centroids and axis dispersions in pixels (x, y and optionally v,
-with velocity on NumPy axis 0). Use the compatibility API below for
-physical units, beam corrections and WCS catalogs. Rust grows the tree
-in order, then parallelizes moment accumulation and HDF5 chunk compression.
+with velocity on NumPy axis 0). Rust parallelizes label initialization and assignment, moment accumulation
+and HDF5 chunk compression. Intensity-ordered growth remains serial.
+Pass `workers=4` to `build` for the parallel label passes.
 Astropy and h5py handle metadata and reading. Rust writes FITS image
 blocks and prepares shuffled, compressed HDF5 chunks. Loading is eager.
+
+## Physical catalogs
+
+For a cube with square spatial pixels and a constant channel width, supply
+the calibration from your observation. These example values are illustrative.
+
+```python
+import astropy.units as u
+from astro_tree_rs import physical_catalog
+
+measurements = physical_catalog(
+    tree, data_unit=u.Jy/u.beam, spatial_scale=1*u.arcsec,
+    beam_major=6*u.arcsec, beam_minor=4*u.arcsec,
+    velocity_scale=0.25*u.km/u.s, workers=4)
+print(measurements["major_sigma", "minor_sigma", "radius", "integrated_flux"])
+```
+
+Pass a matching Astropy WCS to `build(..., wcs=wcs)` for additional
+`world_0`, `world_1` and optional `world_2` columns in FITS axis order.
+These transform the pixel centroid at zero origin. For periodic data,
+positions return to the image before transformation. Use `wrap=False`
+for ordinary unwrapped coordinates. The reported angle runs from image
++x toward +y in degrees. Angular sizes are observed dispersions without
+beam deconvolution. Moment sizes assume nonnegative weights.
+
+Flux is summed across voxels in Jy. The optional integrated flux multiplies
+by the channel width. Jy/beam assumes Gaussian FWHMs and the upstream
+1.1331 area factor. Jy and Jy/sr equivalents are supported. K requires
+`frequency` and assumes Rayleigh–Jeans brightness temperature at that
+frequency. Use consistent input scales. The CLI accepts the same metadata.
+
+```sh
+astro-tree cube.fits tree.h5 --min-value 0.03 --workers 4 --catalog sources.ecsv --data-unit Jy/beam --spatial-scale 1arcsec --beam-major 6arcsec --beam-minor 4arcsec --velocity-scale 0.25km/s
+```
+
+### Interactive viewer
+
+```python
+from astro_tree_rs import view
+import matplotlib.pyplot as plt
+
+figure = view(tree)
+plt.show()
+```
+
+Click a pixel or vertical branch to select a subtree. Scroll over the map
+to change channels. Use an interactive Matplotlib backend. Standalone
+installations need Matplotlib separately.
 
 ## Python compatibility
 
@@ -157,6 +205,19 @@ checks labeling and moments. Dense data can use much more memory.
 
 ## Evidence and reproduction
 
+### Hubble eXtreme Deep Field
+
+On a 10,500 × 10,500 F435W mosaic, all 3,053 structures and 2,354
+leaves matched astrodendro. Labels, serialized trees and centroids
+agreed for in-memory construction and both scratch block sizes.
+One four-worker construction run took 0.225 s in memory and 0.572–0.629 s
+with scratch, compared with 55.414 s for astrodendro. FITS opening,
+catalogs and verification are excluded. This sparse field is one
+observation. [Raw measurements](validation/xdf.jsonl) and
+[reproduction instructions](validation/README.md).
+
+### HI4PI workflow in version 0.4
+
 **The full HI4PI workflow took 0.426 s with four workers**, 3.5× faster
 than v0.3 and 24.7× faster than astrodendro on this field. Times include
 FITS reading, tree construction, an in-memory centroid catalog and
@@ -216,7 +277,7 @@ From the source checkout with Rust installed, run:
 
 ```sh
 python -m pip install '.[test]' PyQt6
-ASTRO_TREE_CASES=10000 python -m pytest -q test_tree.py test_usage.py test_engine.py
+ASTRO_TREE_CASES=10000 python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py
 QT_QPA_PLATFORM=offscreen python tools/test_upstream.py
 python benchmark.py
 python compare.py

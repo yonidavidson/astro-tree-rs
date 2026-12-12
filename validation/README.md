@@ -6,7 +6,27 @@ cube and Herschel 350 µm map are public tutorial products hosted by
 These are individual fields. No full-sky survey was processed. No input
 observations are redistributed here.
 
-## Reproduce
+## Hubble XDF in version 0.5
+
+The [XDF survey](https://archive.stsci.edu/prepds/xdf/) F435W mosaic
+has 110,250,000 pixels. Download the 30 mas science file from STScI
+and run the comparison with Python 3.12 and sufficient memory for the
+reference tree (allow at least 8 GiB RAM and 2 GiB free disk).
+
+```sh
+curl -fL https://archive.stsci.edu/hlsps/xdf/hlsp_xdf_hst_acswfc-30mas_hudf_f435w_v1_sci.fits -o xdf.fits
+python tools/xdf.py xdf.fits
+```
+
+The runner verifies the file digest, then uses a cutoff of 0.002
+electrons/s, a delta of 0.001 and 12 pixels. These illustrative values
+do not define a calibrated galaxy sample. One reference call runs first,
+then the compact API with four workers and NumPy ordering in memory and
+at two disk block sizes. Caches may be warm. Times exclude initial FITS
+opening, verification and catalog construction. [Results](xdf.jsonl)
+include maximum absolute centroid differences in pixels.
+
+## Reproduce earlier fields
 
 Use Python 3.12 on Linux with the project installed. The benchmark checks
 the downloaded SHA-256 digests against the constants in tools/survey.py.

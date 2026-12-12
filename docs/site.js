@@ -13,7 +13,8 @@ const cases = [
   ["L1448", 1373.85, 23.45, 58.58, 139],
   ["Herschel", 1932.31, 31.86, 60.65, 648],
   ["HI4PI", 9365.95, 117.59, 79.65, 431],
-  ["Full workflow", 10503.65, 425.91, 24.66, 431]
+  ["Full workflow", 10503.65, 425.91, 24.66, 431],
+  ["Hubble XDF", 55414.39, 225.24, 246.02, 3053]
 ];
 const el = id=>document.getElementById(id);
 const group = document.querySelector('.cases');
@@ -29,7 +30,7 @@ function show(i){
   el('old').textContent=old.toFixed(2)+' ms';
   el('new').textContent=time.toFixed(2)+' ms';
   el('fast').style.width=(100*time/old)+'%';
-  el('params').textContent=i===10?'HI4PI · FITS to centroid catalog and HDF5 tree':
+  el('params').textContent=i===11?'F435W · 10,500 × 10,500 · construction only · one run':i===10?'HI4PI · FITS to centroid catalog and HDF5 tree':
     i===9?'450 × 150 × 150 · minimum 1 K · delta 0.5 · 20 pixels':
     i===8?'1530 × 1719 · minimum 3 MJy/sr · delta 0.5 · 20 pixels':
     i===7?'53 × 105 × 105 · minimum 1 · delta 0.3 · 20 pixels':i===6?'80 × 96 × 96 · minimum 0.5 · delta 1 · 20 pixels':
