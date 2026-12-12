@@ -19,6 +19,7 @@ class Tree:
     roots: list
     params: dict
     wcs: object = None
+    growth_partitions: int | None = None
 
     def __len__(self):
         return len(self.children)
@@ -58,9 +59,15 @@ class Tree:
 
 def _numpy_run(flat, threshold, directory, block):
     """Preserve the exact native-dtype NumPy permutation across all slabs."""
+    dtype = flat.dtype.newbyteorder('=')
+    if directory is None:
+        p = np.flatnonzero(flat > threshold).astype(np.int64, copy=False)
+        x = flat[p].astype(dtype, copy=False)
+        if not np.isfinite(x).all():
+            raise ValueError("selected intensities must be finite")
+        return x, p
     positions = Path(directory) / 'selected'
     samples = Path(directory) / 'samples'
-    dtype = flat.dtype.newbyteorder('=')
     with positions.open('wb') as fp, samples.open('wb') as fv:
         for start in range(0, flat.size, block):
             x = flat[start:start+block]
@@ -71,39 +78,42 @@ def _numpy_run(flat, threshold, directory, block):
             (chosen + start).astype(np.int64, copy=False).tofile(fp)
             values.astype(dtype, copy=False).tofile(fv)
     if not positions.stat().st_size:
-        return [], []
-    p = np.memmap(positions, mode="r", dtype=np.int64)
-    x = np.memmap(samples, mode="r", dtype=dtype)
-    permutation = np.argsort(x)[::-1]
-    n = len(p)
-    vout = np.memmap(Path(directory)/'sorted', mode='w+', dtype=np.float64, shape=n)
-    pout = np.memmap(Path(directory)/'order', mode='w+', dtype=np.int64, shape=n)
-    for start in range(0, n, block):
-        sl = slice(start, start+block)
-        vout[sl] = x[permutation[sl]]
-        pout[sl] = p[permutation[sl]]
-    return [vout], [pout]
+        return np.empty(0, dtype), np.empty(0, np.int64)
+    return (np.memmap(samples, mode="r", dtype=dtype),
+            np.memmap(positions, mode="r", dtype=np.int64))
 
 
-def _runs(flat, threshold, directory, block, stable):
-    values, orders = [], []
-    for start in range(0, flat.size, block):
+def _runs(flat, threshold, directory, block):
+    """Store all sorted runs in two files, independent of block count."""
+    def select(start):
         data = flat[start:start+block]
         selected = np.flatnonzero(data > threshold)
-        if not selected.size:
-            continue
         samples = data[selected]
         if not np.isfinite(samples).all():
             raise ValueError("selected intensities must be finite")
-        perm = np.argsort(samples, kind="stable" if stable else None)[::-1]
-        for arrays, suffix, a in ((values, 'x', samples[perm].astype(np.float64, copy=False)),
-                                  (orders, 'p', (selected[perm]+start).astype(np.int64, copy=False))):
-            if directory:
-                path = Path(directory) / f"{start}{suffix}.npy"
-                np.save(path, a)
-                a = np.load(path, mmap_mode="r")
-            arrays.append(a)
-    return values, orders
+        perm = np.argsort(samples, kind="stable")[::-1]
+        return (samples[perm].astype(np.float64, copy=False),
+                (selected[perm]+start).astype(np.int64, copy=False))
+
+    if directory is None:
+        x, p = select(0)
+        return [x], [p]
+    spans = []
+    offset = 0
+    values, positions = Path(directory)/'levels', Path(directory)/'indices'
+    with values.open('wb') as fx, positions.open('wb') as fp:
+        for start in range(0, flat.size, block):
+            x, p = select(start)
+            if x.size:
+                x.tofile(fx)
+                p.tofile(fp)
+                spans.append(slice(offset, offset+x.size))
+                offset += x.size
+    if not spans:
+        return [], []
+    x = np.memmap(values, mode='r', dtype=np.float64)
+    p = np.memmap(positions, mode='r', dtype=np.int64)
+    return [x[sl] for sl in spans], [p[sl] for sl in spans]
 
 
 def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
@@ -114,6 +124,8 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
     Input must be C-contiguous in this mode. Use a distinct folder for each tree.
     'flat' processes equal samples in descending flat index order. 'numpy'
     matches upstream and needs one in-memory index per selected pixel.
+    'checked' rejects ties during external merging. 'auto' retries tied
+    external runs with NumPy ordering. The default is 'numpy'.
     """
     data = np.asanyarray(data)
     if (data.ndim not in (2, 3) or not data.size or data.dtype.kind != 'f'
@@ -129,27 +141,36 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
         raise ValueError("disk mode requires C-contiguous input")
     if tie_order is None:
         tie_order = "numpy"
-    if tie_order not in ("flat", "numpy"):
-        raise ValueError("tie_order must be 'flat' or 'numpy'")
+    if tie_order not in ("flat", "numpy", "auto", "checked"):
+        raise ValueError("invalid tie_order")
     periodic = [False]*data.ndim
     for axis in periodic_axes:
         periodic[index(axis)] = True
     flat = data.ravel()
     def process(directory):
-        if disk and tie_order == "numpy":
-            values, orders = _numpy_run(flat, min_value, directory, block_pixels)
-        else:
-            values, orders = _runs(flat, min_value, directory,
-                                   block_pixels if disk else flat.size, tie_order == "flat")
-        return _native.compact(values, orders, labels.view(np.uint32), data.shape,
-                               periodic, min_npix, min_delta, data.itemsize == 4, workers)
+        if tie_order in ("flat", "checked") or (disk and tie_order == "auto"):
+            values, orders = _runs(flat, min_value, directory, block_pixels if disk else flat.size)
+            rows = _native.compact(values, orders, labels.view(np.uint32), data.shape,
+                                   periodic, min_npix, min_delta, data.itemsize == 4, workers,
+                                   tie_order != "flat")
+            del values, orders
+            if rows is not None:
+                return rows, 1
+            if tie_order == "checked":
+                raise ValueError("equal selected intensities require numpy ordering")
+            for name in ("levels", "indices"):
+                (Path(directory)/name).unlink()
+        x, p = _numpy_run(flat, min_value, directory, block_pixels)
+        return _native.indexed(x, p, np.argsort(x).astype(np.int64, copy=False),
+                               labels.view(np.uint32), data.shape, periodic, min_npix,
+                               min_delta, workers)
     if disk:
         path = Path(scratch) / "labels.i32"
         with path.open("xb+") as stream:
             labels = np.memmap(stream, dtype=np.int32, mode="w+", shape=(data.size,))
         try:
             with TemporaryDirectory(dir=scratch) as directory:
-                rows = process(directory)
+                rows, partitions = process(directory)
             labels.flush()
         except Exception:
             del labels
@@ -157,7 +178,7 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
             raise
     else:
         labels = np.empty(data.size, dtype=np.int32)
-        rows = process(None)
+        rows, partitions = process(None)
     children = {}
     heights = {}
     low = {}
@@ -171,7 +192,7 @@ def build(data, min_value, min_delta=0., min_npix=0, *, periodic_axes=(),
             del roots[c]
     return Tree(data, labels.reshape(data.shape), children, heights,
                 sorted(roots, key=roots.get),
-                dict(min_value=min_value, min_delta=min_delta, min_npix=min_npix), wcs)
+                dict(min_value=min_value, min_delta=min_delta, min_npix=min_npix), wcs, partitions)
 
 
 def _merge(a, b):

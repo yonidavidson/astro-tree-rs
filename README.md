@@ -5,7 +5,7 @@ sources and explore their hierarchy in Python. The Rust engine supports
 standalone analysis and [astrodendro](https://github.com/dendrograms/astrodendro)
 compatibility. [Watch the film and compare timings](https://yonidavidson.github.io/astro-tree-rs/).
 
-## Install 0.5.0
+## Install 0.6.0
 
 Install from [PyPI](https://pypi.org/project/astro-tree-rs/) in a fresh
 Python 3.12 environment. Pip selects the wheel for your platform.
@@ -19,8 +19,8 @@ python -m pip install astro-tree-rs
 astro-tree --help
 ```
 
-For reproducibility, pin `astro-tree-rs==0.5.0`. You can also
-[download the release wheels and checksums](https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.5.0).
+For reproducibility, pin `astro-tree-rs==0.6.0`. You can also
+[download the release wheels and checksums](https://github.com/yonidavidson/astro-tree-rs/releases/tag/v0.6.0).
 
 | System | Wheel platform |
 |---|---|
@@ -46,7 +46,7 @@ local wheel with the same engine and a `+standalone` version suffix.
 ```sh
 python -m pip install "maturin>=1.7,<2"
 python tools/standalone.py
-python -m pip install --find-links target/standalone "astro-tree-rs==0.5.0+standalone"
+python -m pip install --find-links target/standalone "astro-tree-rs==0.6.0+standalone"
 ```
 
 Use the compact API or floating-point CLI below. The compatibility API,
@@ -72,8 +72,9 @@ print(len(load("cloud.h5")), table[:3])
 Catalog rows include descendants, pixel counts, summed intensities,
 weighted centroids and axis dispersions in pixels (x, y and optionally v,
 with velocity on NumPy axis 0). Rust parallelizes label initialization and assignment, moment accumulation
-and HDF5 chunk compression. Intensity-ordered growth remains serial.
-Pass `workers=4` to `build` for the parallel label passes.
+and HDF5 chunk compression. Pass `workers=4` to `build` to also
+grow independent slabs concurrently. Each slab follows the original
+global intensity permutation, preserving tie order.
 Astropy and h5py handle metadata and reading. Rust writes FITS image
 blocks and prepares shuffled, compressed HDF5 chunks. Loading is eager.
 
@@ -193,11 +194,35 @@ The CLI cleans temporary files. In Python, pass a C-contiguous array
 and a fresh scratch directory to `build`. Keep its `labels.i32` file
 until you release the tree. Budget four disk bytes per voxel for labels
 plus sorting files and output. Tree nodes still use RAM.
-The default NumPy ordering needs one in-memory index per selected pixel.
-For external sorting use `--tie-order flat --block-pixels 4194304`.
-This breaks equal intensities by descending flat index and can change
-assignments (three voxels on the tested HI4PI field). Use NumPy ordering
-for reference comparisons. Use `--compression none` for raw HDF5.
+NumPy ordering is the default. Rust now reads selected values and positions
+directly via the global permutation, removing two temporary sorted files
+(16 bytes per selected pixel). Scratch space for that sort is 12 bytes
+per selected float32 pixel or 16 for float64, in addition to the label map.
+The permutation needs one in-memory index per selected pixel.
+
+| `--tie-order` | Behavior with scratch space |
+|---|---|
+| `numpy` | Follow the installed NumPy sort order, including ties. |
+| `auto` | Merge sorted blocks, retry with NumPy if any selected values tie. Budget for the full permutation on retry. |
+| `checked` | Merge sorted blocks and reject ties before publishing a tree. Use this when the permutation would exceed RAM. |
+| `flat` | Resolve ties by descending flat index. This can change assignments relative to astrodendro. |
+
+External sorting uses two files totaling 16 bytes per selected pixel.
+Use `--block-pixels` to set the sort block size. Merge bookkeeping scales
+with nonempty blocks. Tree metadata and catalog memory still depend on
+the number of structures. Use `--compression none` for raw HDF5.
+
+### Parallel growth
+
+For NumPy ordering, the engine looks for boundaries along the first
+array axis where no selected face neighbours connect the two sides.
+It can grow up to eight independent slabs with at least 32,768
+selected pixels per worker on average. Each uses the global ordering.
+The final labels follow the same minimum-pixel ranking as serial growth.
+Check `tree.growth_partitions` after calling `build`. A value of one
+means serial growth. First-axis periodicity, connected inputs and the
+external merge path use one growth partition. This runtime diagnostic
+is absent from saved files and returns `None` after loading.
 
 Run `python tools/scale.py` to check disk-backed construction and
 catalogs on a 1 GiB synthetic cube with two sources spanning multiple
@@ -285,7 +310,7 @@ From the source checkout with Rust installed, run:
 
 ```sh
 python -m pip install '.[test]' PyQt6
-ASTRO_TREE_CASES=10000 python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py
+ASTRO_TREE_CASES=10000 python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py test_growth.py
 QT_QPA_PLATFORM=offscreen python tools/test_upstream.py
 python benchmark.py
 python compare.py

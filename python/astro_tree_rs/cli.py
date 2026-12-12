@@ -41,7 +41,7 @@ def main(argv=None):
                         help="repeat for each periodic NumPy axis")
     parser.add_argument("--verify", action="store_true",
                         help="also compute with astrodendro and compare before saving")
-    parser.add_argument("--workers", type=int, default=1, help="label, catalog and compression threads (1..64)")
+    parser.add_argument("--workers", type=int, default=1, help="growth, catalog and compression threads (1..64)")
     parser.add_argument("--compression", choices=["gzip", "none"], default="gzip", help="HDF5 only")
     parser.add_argument("--catalog", type=Path, help="new ECSV pixel statistics file")
     parser.add_argument("--data-unit", help="physical catalog unit, e.g. Jy/beam, MJy/sr or K")
@@ -51,8 +51,8 @@ def main(argv=None):
         parser.add_argument("--" + name, help="quantity with units, e.g. " + example)
     parser.add_argument("--scratch", type=Path, help="existing directory for disk-backed construction")
     parser.add_argument("--block-pixels", type=int, default=2_097_152)
-    parser.add_argument("--tie-order", choices=["numpy", "flat"], default="numpy",
-                        help="flat enables external sorting, and can change tied merges")
+    parser.add_argument("--tie-order", choices=["numpy", "auto", "checked", "flat"], default="numpy",
+                        help="auto retries ties with NumPy, checked rejects ties, flat can change tied merges")
     args = parser.parse_args(argv)
     if not 1 <= args.workers <= 64 or args.block_pixels < 1:
         parser.error("use 1..64 workers and a positive block size")

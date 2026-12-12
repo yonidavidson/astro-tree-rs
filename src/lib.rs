@@ -1,6 +1,7 @@
 use numpy::{PyArray1, PyReadonlyArray1, PyReadwriteArray1};
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
+mod indexed;
 mod stats;
 mod storage;
 use pyo3::{exceptions::PyValueError, prelude::*};
@@ -91,6 +92,7 @@ fn grow(
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(grow, m)?)?;
     m.add_function(wrap_pyfunction!(compact, m)?)?;
+    m.add_function(wrap_pyfunction!(indexed::indexed, m)?)?;
     m.add_function(wrap_pyfunction!(stats::moments, m)?)?;
     m.add_function(wrap_pyfunction!(storage::encode, m)?)?;
     m.add_class::<storage::FitsWriter>()?;
@@ -300,7 +302,8 @@ fn compact(
     delta: f64,
     single: bool,
     workers: usize,
-) -> PyResult<Vec<(usize, usize, f64, f64, Vec<usize>)>> {
+    require_unique: bool,
+) -> PyResult<Option<Vec<(usize, usize, f64, f64, Vec<usize>)>>> {
     let out = owner.as_slice_mut()?;
     if !(2..=3).contains(&shape.len())
         || shape.contains(&0)
@@ -324,8 +327,15 @@ fn compact(
         }
     }
     parallel_pixels(out, workers, |part| part.fill(u32::MAX));
+    let mut previous = None;
+    let mut tied = false;
     let samples = std::iter::from_fn(|| {
         let Entry(level, p, i, j) = heap.pop()?;
+        if require_unique && previous == Some(level) {
+            tied = true;
+            return None;
+        }
+        previous = Some(level);
         let (x, indices) = runs[i];
         if j + 1 < x.len() {
             heap.push(Entry(x[j + 1], indices[j + 1] as usize, i, j + 1));
@@ -335,9 +345,14 @@ fn compact(
     let nodes = process(
         &shape, &periodic, min_npix, delta, single, out, samples, false, workers,
     )?;
-    Ok(nodes
-        .into_iter()
-        .filter(|n| n.count > 0)
-        .map(|n| (n.smallest, n.first, n.low, n.peak, n.children))
-        .collect())
+    if tied {
+        return Ok(None);
+    }
+    Ok(Some(
+        nodes
+            .into_iter()
+            .filter(|n| n.count > 0)
+            .map(|n| (n.smallest, n.first, n.low, n.peak, n.children))
+            .collect(),
+    ))
 }

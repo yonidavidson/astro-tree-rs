@@ -26,7 +26,7 @@ jobs:
           python -m pip install wheelhouse/*.whl pytest scipy
           python -m pip check
           astro-tree --help
-      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py
+      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py test_growth.py
       - run: python tools/test_upstream.py
       - if: matrix.os == 'ubuntu-22.04'
         run: python tools/performance.py
@@ -52,7 +52,7 @@ jobs:
           name: wheels-ubuntu-22.04
           path: wheelhouse
       - run: python -m pip install wheelhouse/*.whl pytest scipy
-      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py
+      - run: python -m pytest -q test_tree.py test_usage.py test_engine.py test_science.py test_growth.py
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
