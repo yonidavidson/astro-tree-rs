@@ -6,6 +6,8 @@ In the L1448 cloud, two clumps share a branch but differ by **649 m/s** along ou
 
 [Explore the live map](https://yonidavidson.github.io/astro-tree-rs/#explore) · [Watch the 72-second film](https://yonidavidson.github.io/astro-tree-rs/#film) · [User guide](guide/) · [Notebook](examples/first-tree.ipynb) · [PyPI](https://pypi.org/project/astro-tree-rs/)
 
+[Run the L1448 comparison in Colab](https://colab.research.google.com/github/yonidavidson/astro-tree-rs/blob/main/examples/cloud-motion.ipynb) · [Check your own FITS data](guide/migration.md)
+
 ## Get started
 
 In a Python 3.12 environment, install the package for Linux, macOS or Windows.

@@ -78,3 +78,24 @@ class Usage(unittest.TestCase):
                               verbose=False) for b in ("python", "rust")]
             for name in tables[0].colnames:
                 np.testing.assert_allclose(tables[0][name], tables[1][name], atol=1e-10)
+
+
+def test_migration_checks_all_trials(monkeypatch):
+    from tools import check_migration as checker
+    import numpy as np
+    data = np.arange(25, dtype=float).reshape(5, 5)
+    params = dict(min_value=3., min_delta=0., min_npix=1)
+    result = checker.compare(data, params, repeats=2)
+    assert result["passed"] and result["different_labels"] == 0
+    assert all(len(samples) == 2 for samples in result["seconds"].values())
+    original = checker.compute
+
+    def incorrect(*args, **kwargs):
+        tree = original(*args, **kwargs)
+        tree.index_map[0, 0] = 0
+        return tree
+
+    monkeypatch.setattr(checker, "compute", incorrect)
+    result = checker.compare(data, params)
+    assert not result["passed"] and result["different_labels"] == 1
+    assert "median_speedup" not in result
